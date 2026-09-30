@@ -1,0 +1,54 @@
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 38px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font: var(--text-label);
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.item:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.item:hover .icon {
+  color: var(--color-text-secondary);
+}
+
+.active,
+.active:hover {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.active .icon,
+.active:hover .icon {
+  color: var(--color-accent);
+}
+
+/* Left rule reinforces "you are here" without relying on color alone */
+.active::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3));
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-accent);
+}

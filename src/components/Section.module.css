@@ -1,0 +1,19 @@
+.section + .section {
+  margin-top: var(--space-12);
+}
+
+.header {
+  margin-bottom: var(--space-5);
+}
+
+.title {
+  font: var(--text-section-title);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-text);
+}
+
+.description {
+  margin-top: var(--space-1);
+  font: var(--text-supporting);
+  color: var(--color-text-secondary);
+}
