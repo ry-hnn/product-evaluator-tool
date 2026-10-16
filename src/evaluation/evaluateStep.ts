@@ -1,0 +1,309 @@
+import type { Answer } from '../conversation/conversationState'
+import { firstLine, type ProcessStep } from '../processMap/processMapState'
+import {
+  CONSEQUENTIAL,
+  INTERPRETIVE,
+  JUDGMENT,
+  RECORD_CHANGE,
+  ROUTINE,
+  actorType,
+  findKeywords,
+  hasUncertainty,
+  quoteList,
+  sharedTerms,
+} from './text'
+import type { Confidence, Recommendation, RiskLevel, StepFinding, StepSignals } from './types'
+
+/** Process-level facts from the questionnaire that every step is judged against. */
+export interface StepContext {
+  friction: string
+  judgment: string
+  risk: RiskLevel
+  riskNote: string
+}
+
+export function readRisk(answer: Answer | undefined): RiskLevel {
+  const choice = answer?.choices[0]
+  if (!choice) return 'unknown'
+  if (choice.startsWith('Low')) return 'low'
+  if (choice.startsWith('Moderate')) return 'moderate'
+  if (choice.startsWith('High')) return 'high'
+  return 'depends'
+}
+
+/** One shared word ("email") is weak evidence that an answer refers to a step; two or more is a real link. */
+export const STRONG_FRICTION_LINK = 2
+
+const PLACEHOLDER_NAME = /^(new step|untitled( step)?|step \d+)?$/i
+
+/** "A customer sends an email" describes someone else acting, not this step. */
+const EXTERNAL_ACTOR = /\b(a|the)?\s*(customer|client|vendor|supplier|user|caller)s?\s+\w+/gi
+
+type Category = Exclude<Recommendation, 'investigate'>
+
+interface Classification {
+  recommendation: Recommendation
+  reasons: string[]
+  /** Evidence that weakens the recommendation (not missing fields, which are tracked separately). */
+  doubts: string[]
+}
+
+/** Category suggested by one piece of text, strongest first: judgment > interpretation > routine. */
+function categoryOf(text: string): { category: Category; words: string[] } | null {
+  const judgment = findKeywords(text, JUDGMENT)
+  if (judgment.length) return { category: 'keep-human', words: judgment }
+  const interpretive = findKeywords(text, INTERPRETIVE)
+  if (interpretive.length) return { category: 'ai-assist', words: interpretive }
+  const routine = findKeywords(text, ROUTINE)
+  if (routine.length) return { category: 'automate', words: routine }
+  return null
+}
+
+const CATEGORY_REASON: Record<Category, (words: string) => string> = {
+  'keep-human': (w) => `The step involves a decision, authorization, or sensitive judgment (${w}).`,
+  'ai-assist': (w) => `The step involves reading, interpreting, or writing (${w}), which AI can help with.`,
+  automate: (w) => `The step is routine, rule-following work (${w}).`,
+}
+
+function classify(step: ProcessStep, signals: StepSignals, missingCount: number): Classification {
+  const reasons: string[] = []
+  const doubts: string[] = []
+
+  if (PLACEHOLDER_NAME.test(step.name.trim())) {
+    return { recommendation: 'investigate', reasons: ['The step has no real name yet, so its purpose is unclear.'], doubts }
+  }
+  if (missingCount >= 2) {
+    return {
+      recommendation: 'investigate',
+      reasons: ['Too little is recorded about this step (description, inputs, or outputs are missing) to judge it.'],
+      doubts,
+    }
+  }
+
+  // The step name carries the core verb; the description is supporting detail
+  const fromName = categoryOf(step.name)
+  const fromDescription = categoryOf(step.description)
+  const primary = fromName ?? fromDescription
+
+  if (!primary) {
+    if (signals.consequential.length) {
+      return {
+        recommendation: 'investigate',
+        reasons: [
+          `The step carries out an action with outside consequences (${quoteList(signals.consequential)}), but it isn't clear how the decision to act is made.`,
+        ],
+        doubts,
+      }
+    }
+    return {
+      recommendation: 'investigate',
+      reasons: ["The step's wording doesn't indicate whether it's routine, interpretive, or a judgment call."],
+      doubts,
+    }
+  }
+
+  let recommendation: Recommendation = primary.category
+  reasons.push(CATEGORY_REASON[primary.category](quoteList(primary.words)))
+
+  // A judgment mentioned only in the description (e.g. "with approval if needed") is an oversight point, not the task itself
+  if (fromName && fromDescription && fromDescription.category !== fromName.category) {
+    if (fromDescription.category === 'keep-human') {
+      reasons.push(
+        `The description also mentions a decision point (${quoteList(fromDescription.words)}); that part should stay with a person.`,
+      )
+    } else if (fromName.category === 'keep-human') {
+      reasons.push(`Supporting work (${quoteList(fromDescription.words)}) can be prepared by tools, but the decision stays human.`)
+    } else {
+      doubts.push(
+        `Mixed signals: the name suggests ${label(fromName.category)} but the description suggests ${label(fromDescription.category)}.`,
+      )
+    }
+  }
+
+  // The user's own answer about where judgment is needed. It can turn an interpretive step into a
+  // human decision, but a routine verb in the name ("Schedule the approved payment") means carrying
+  // out a decision made elsewhere, so there it only raises a question.
+  const judgmentRefs = signals.judgmentAnswerMatches
+  const routineName = fromName?.category === 'automate'
+  if (judgmentRefs.length >= 2 && recommendation === 'ai-assist') {
+    recommendation = 'keep-human'
+    reasons.push(
+      `Your questionnaire answer about judgment points to this step (${quoteList(judgmentRefs)}), so it should stay human-led.`,
+    )
+  } else if (judgmentRefs.length && recommendation !== 'keep-human') {
+    doubts.push(
+      `Your answer about judgment may refer to this step (${quoteList(judgmentRefs)}); confirm whether a decision is made here${routineName ? ' or only carried out' : ''}.`,
+    )
+  } else if (judgmentRefs.length && recommendation === 'keep-human') {
+    reasons.push(`This matches your answer about where judgment is needed (${quoteList(judgmentRefs)}).`)
+  }
+
+  if (signals.actor === 'system') {
+    reasons.push(`It's already handled by a system ("${step.responsible}"), so the data is likely accessible.`)
+  } else if (signals.actor === 'human' && recommendation !== 'keep-human') {
+    reasons.push(`It's currently done by people ("${step.responsible}").`)
+  }
+
+  const frictionLinks = signals.frictionMatches
+  if (frictionLinks.length >= STRONG_FRICTION_LINK) {
+    reasons.push(`Your answer about friction mentions this step (${quoteList(frictionLinks)}).`)
+  } else if (frictionLinks.length) {
+    reasons.push(`Your answer about friction only loosely touches this step ("${frictionLinks[0]}").`)
+  }
+
+  if (signals.consequential.length && recommendation !== 'keep-human') {
+    reasons.push(
+      `It produces an action with outside consequences (${quoteList(signals.consequential)}): prepare automatically, but have a person approve before it goes out.`,
+    )
+  }
+
+  return { recommendation, reasons, doubts }
+}
+
+function label(category: Category) {
+  return { automate: 'routine work', 'ai-assist': 'interpretation', 'keep-human': 'a judgment call' }[category]
+}
+
+function describeAssist(words: string[]): string {
+  const w = words.join(' ')
+  const parts: string[] = []
+  if (/classif|categori|triag|sort|prioriti|identif|determin/.test(w)) parts.push('pre-sort and label incoming items')
+  if (/draft|writ|compos|respon|repl|answer/.test(w)) parts.push('prepare first drafts')
+  if (/summar|read|review|analy|interpret|understand/.test(w)) parts.push('pull out and summarize the key details')
+  if (/extract|match/.test(w)) parts.push('extract and match key fields')
+  if (/research/.test(w)) parts.push('gather background information')
+  if (/translat/.test(w)) parts.push('translate content')
+  return parts.length ? parts.join(' and ') : 'handle the reading and first-pass interpretation'
+}
+
+function confidenceFrom(doubts: string[], recommendation: Recommendation): { confidence: Confidence; explanation: string } {
+  if (recommendation === 'investigate') {
+    return {
+      confidence: 'low',
+      explanation: 'There is not enough information to recommend a change yet. Fill in the gaps listed below first.',
+    }
+  }
+  if (doubts.length === 0) {
+    return {
+      confidence: 'high',
+      explanation: 'The step has a clear task description, complete details, and a known risk level, with no conflicting signals.',
+    }
+  }
+  return {
+    confidence: doubts.length === 1 ? 'medium' : 'low',
+    explanation: `Lowered because: ${doubts.map((d) => d.replace(/\.$/, '')).join('; ')}.`,
+  }
+}
+
+export function evaluateStep(step: ProcessStep, index: number, context: StepContext): StepFinding {
+  const name = step.name.trim()
+  const ownText = `${name}. ${step.description}`
+  const actionText = ownText.replace(EXTERNAL_ACTOR, ' ')
+  const fullText = `${ownText} ${step.inputs} ${step.outputs}`
+
+  const signals: StepSignals = {
+    routine: findKeywords(ownText, ROUTINE),
+    interpretive: findKeywords(ownText, INTERPRETIVE),
+    judgment: findKeywords(ownText, JUDGMENT),
+    consequential: findKeywords(actionText, CONSEQUENTIAL),
+    recordChange: findKeywords(actionText, RECORD_CHANGE),
+    frictionMatches: sharedTerms(context.friction, fullText),
+    judgmentAnswerMatches: sharedTerms(context.judgment, ownText),
+    actor: actorType(step.responsible),
+  }
+
+  // Missing details, each of which lowers confidence
+  const missingInfo: string[] = []
+  if (!step.description.trim()) missingInfo.push('What happens in this step (description).')
+  if (!step.inputs.trim()) missingInfo.push('What information or materials the step needs (inputs).')
+  if (!step.outputs.trim()) missingInfo.push('What the step produces (outputs).')
+  const missingFields = missingInfo.length
+  if (!step.responsible.trim()) missingInfo.push('Who or what is responsible for this step.')
+  if (hasUncertainty(step.inputs)) missingInfo.push('Whether the inputs are reliably available (some are marked as uncertain).')
+
+  const { recommendation, reasons, doubts } = classify(step, signals, missingFields)
+
+  const assessed = recommendation === 'automate' || recommendation === 'ai-assist'
+  if (assessed && context.risk === 'unknown') {
+    missingInfo.push('How serious mistakes are (questionnaire: "What happens if it goes wrong?").')
+  }
+  if (assessed && context.risk === 'depends' && !context.riskNote.trim()) {
+    missingInfo.push('When mistakes are serious (you answered "It depends" without detail).')
+  }
+  const allDoubts = [...missingInfo.map((m) => `missing: ${m.replace(/\.$/, '').toLowerCase()}`), ...doubts]
+  const { confidence, explanation } = confidenceFrom(allDoubts, recommendation)
+
+  const output = firstLine(step.outputs) || 'the result'
+  const highRisk = context.risk === 'high'
+  const consequential = signals.consequential.length > 0
+  const changesRecords = signals.recordChange.length > 0
+  const frictionNote =
+    signals.frictionMatches.length >= STRONG_FRICTION_LINK ? ' It also addresses friction you described.' : ''
+
+  let benefit: string
+  let risk: string
+  let oversight: string | null
+  let nextAction: string
+
+  switch (recommendation) {
+    case 'automate':
+      benefit = `Removes manual handling so ${output.toLowerCase()} is produced the same way every time.${frictionNote}`
+      risk = changesRecords
+        ? 'Automated record changes can spread errors quietly if inputs are wrong; it needs validation rules and an audit trail.'
+        : 'If inputs arrive in an unexpected format, automation can fail or misroute items; it needs exception handling.'
+      if (highRisk) risk += ' You rated mistakes in this process as high consequence.'
+      oversight = consequential
+        ? 'Use approved templates or rules only, and route anything non-standard to a person before it goes out.'
+        : highRisk
+          ? 'Log every automated action, review exceptions, and spot-check results regularly.'
+          : 'Monitor for failures and route exceptions to a person.'
+      nextAction = `Write down the exact rules for "${name}": what triggers it, what it produces, and what counts as an exception. Then test automating it on a small set of real cases.`
+      break
+
+    case 'ai-assist': {
+      const words = signals.interpretive.length ? signals.interpretive : signals.routine
+      benefit = `AI can ${describeAssist(words)}, so people start from a prepared first pass instead of from scratch.${frictionNote}`
+      risk = `AI can misread or misclassify, and it may be confidently wrong${consequential ? ', which matters most for anything that leaves the business' : ''}.`
+      if (highRisk) risk += ' You rated mistakes in this process as high consequence.'
+      oversight = consequential
+        ? 'A person reviews and approves every AI-prepared output before it is sent or acted on.'
+        : 'A person reviews AI output, at least until its accuracy has been checked on real cases.'
+      nextAction = `Collect a set of real past examples of "${name}" and test AI-prepared results against what your team actually did, with a person reviewing every output.`
+      break
+    }
+
+    case 'keep-human':
+      benefit =
+        'Keeps accountability with a person for a decision that needs judgment. Tools can still gather the context and prepare a recommendation for them.'
+      risk = 'Manual decisions can become a bottleneck and vary from person to person.'
+      oversight = `The decision stays with ${step.responsible.trim() ? `"${step.responsible.trim()}"` : 'a named, accountable person'}.`
+      nextAction = `Document how the decision in "${name}" is made today (criteria, limits, who can approve) so tools can prepare the information the decision-maker needs.`
+      break
+
+    case 'investigate':
+      benefit = 'Clarifying this step makes it possible to evaluate it properly.'
+      risk = 'Changing a step that is not well understood can create new problems elsewhere in the process.'
+      oversight = null
+      nextAction = PLACEHOLDER_NAME.test(name)
+        ? 'Give this step a name and fill in its description, inputs, and outputs on the Process Map.'
+        : `Describe what actually happens in "${name}" (who does it, what it needs, what it produces, and how decisions are made) on the Process Map.`
+      break
+  }
+
+  return {
+    stepId: step.id,
+    stepNumber: index + 1,
+    name: name || 'Untitled step',
+    description: step.description.trim(),
+    recommendation,
+    reasoning: reasons,
+    benefit,
+    risk,
+    oversight,
+    missingInfo,
+    confidence,
+    confidenceExplanation: explanation,
+    nextAction,
+    signals,
+  }
+}

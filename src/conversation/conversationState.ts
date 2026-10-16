@@ -23,6 +23,8 @@ export type ConversationAction =
   | { type: 'continue' }
   | { type: 'back' }
   | { type: 'edit'; id: QuestionId }
+  /** Replace every answer at once, e.g. with demonstration data. */
+  | { type: 'load'; answers: Record<QuestionId, Answer> }
 
 export const EMPTY_ANSWER: Answer = { text: '', choices: [] }
 
@@ -38,6 +40,11 @@ export function createInitialState(): ConversationState {
 export function isAnswerValid(question: QuestionConfig, answer: Answer): boolean {
   if (!question.required) return true
   return question.input.type === 'text' ? answer.text.trim().length > 0 : answer.choices.length > 0
+}
+
+/** Only answers the user has submitted count; drafts in progress are ignored. */
+export function submittedAnswers(state: ConversationState): Partial<Record<QuestionId, Answer>> {
+  return Object.fromEntries(state.completed.map((id) => [id, state.answers[id]]))
 }
 
 /** Readable one-line version of an answer for the history list. */
@@ -86,6 +93,17 @@ export function conversationReducer(state: ConversationState, action: Conversati
       const index = QUESTIONS.findIndex((q) => q.id === action.id)
       if (index === -1) return state
       return { ...leaveCurrent(state), status: 'in_progress', currentIndex: index }
+    }
+
+    case 'load': {
+      const completed = QUESTIONS.filter((q) => isAnswerValid(q, action.answers[q.id])).map((q) => q.id)
+      const next = QUESTIONS.findIndex((q) => !completed.includes(q.id))
+      return {
+        status: next === -1 ? 'complete' : 'in_progress',
+        currentIndex: next === -1 ? QUESTIONS.length : next,
+        answers: action.answers,
+        completed,
+      }
     }
   }
 }

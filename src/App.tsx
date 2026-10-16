@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ConversationProvider } from './conversation/ConversationContext'
-import { EvaluationPage } from './pages/EvaluationPage'
+import { EvaluationPage } from './evaluation/EvaluationPage'
 import { HomePage } from './pages/HomePage'
 import { NewAssessmentPage } from './pages/NewAssessmentPage'
 import { ProcessMapPage } from './processMap/ProcessMapPage'

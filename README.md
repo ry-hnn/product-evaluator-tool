@@ -4,13 +4,15 @@ Decision-support tool that helps business owners, operations managers, and consu
 understand a business process and decide where workflow changes, automation, AI assistance,
 or human judgment belong.
 
-**Status:** Phase 1 — shell, guided questionnaire, and an editable process map (sample data, in-memory only). No AI, backend, or auth.
+**Status:** Phase 1 — guided questionnaire, editable process map, and a rule-based evaluation engine (all in-memory, in the browser). No LLM, backend, or auth.
 
 ## Run
 
 ```bash
 npm install
-npm run dev
+npm run dev      # start the app
+npm test         # evaluation engine tests (Vitest)
+npm run build    # type-check and production build
 ```
 
 ## Structure
@@ -21,4 +23,10 @@ npm run dev
 - `src/project/` — project setup state (name, process type, business goal)
 - `src/conversation/` — guided questionnaire: question config, reducer, UI
 - `src/processMap/` — process map: sample steps, reducer, step cards, step details editor
-- `src/pages/` — Home, New Assessment, Questionnaire, Evaluation (placeholder)
+- `src/evaluation/` — evaluation engine (pure TypeScript, no React) and the Evaluation screen
+  - `text.ts` keyword rules, `evaluateStep.ts` per-step classification, `evaluateProcess.ts` summary and prioritization, `evaluation.test.ts` tests
+- `src/pages/` — Home, New Assessment, Questionnaire
+
+## Evaluation engine
+
+Each process step is classified as **Automate**, **AI Assist**, **Keep Human**, or **Investigate** using transparent keyword rules on the step's name and description, informed by the questionnaire answers. Missing information is reported and lowers confidence; it is never filled in. Confidence counts the gaps in the evidence (0 = high, 1 = medium, 2+ = low). Opportunities are ranked by ordered categories (impact, confidence, feasibility, risk), not scores, and nothing estimates savings. The full rules are documented in `src/evaluation/evaluateProcess.ts` and in the app under "How this evaluation works".
