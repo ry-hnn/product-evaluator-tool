@@ -10,7 +10,12 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  /* Faint blueprint grid */
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
   color: var(--color-text);
   font: var(--text-body);
   -webkit-font-smoothing: antialiased;
@@ -21,7 +26,10 @@ h1, h2, h3, h4, p {
   margin: 0;
 }
 
-button {
+button,
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -36,9 +44,14 @@ a {
   outline-offset: 2px;
 }
 
+::selection {
+  background: rgba(63, 217, 154, 0.3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
   }
 }
 

@@ -1,0 +1,65 @@
+/* Comfortable reading width for a focused session */
+.workspace {
+  max-width: 720px;
+}
+
+.flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answered {
+  border-top: 1px solid var(--color-border);
+}
+
+.answered:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.active {
+  margin: var(--space-4) 0;
+}
+
+.active:first-child {
+  margin-top: 0;
+}
+
+.completion {
+  margin-top: var(--space-6);
+  scroll-margin: var(--space-6);
+  animation: enter var(--duration-base) var(--ease);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.completionIcon {
+  color: var(--color-accent);
+}
+
+.completionTitle {
+  margin-top: var(--space-4);
+  font: 600 1.375rem/1.875rem var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-text);
+}
+
+.completionText {
+  margin-top: var(--space-2);
+  max-width: 58ch;
+  font: var(--text-body);
+  color: var(--color-text-secondary);
+}
+
+.completionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}

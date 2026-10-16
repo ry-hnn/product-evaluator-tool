@@ -1,0 +1,8 @@
+.page {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.form {
+  max-width: 620px;
+}

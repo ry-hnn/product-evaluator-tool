@@ -1,0 +1,68 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--details-width);
+  gap: var(--space-6);
+  align-items: start;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.step > :first-child {
+  align-self: stretch;
+}
+
+.arrow {
+  margin: var(--space-1) 0;
+  color: var(--color-accent);
+}
+
+.addStep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  margin-top: var(--space-5);
+  border: 2px dashed var(--color-frame-dim);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  font: 600 1rem/1 var(--font-sans);
+  color: var(--color-paper);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
+}
+
+.addStep svg {
+  color: var(--color-accent);
+}
+
+.addStep:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  text-align: center;
+  font: var(--text-body);
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1200px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}

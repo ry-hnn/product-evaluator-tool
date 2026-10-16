@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { AppHeader } from './AppHeader'
+import { FlowFooter } from './FlowFooter'
 import { Sidebar } from './Sidebar'
-import { TopBar } from './TopBar'
 import styles from './AppShell.module.css'
 
 export function AppShell() {
   const [navOpen, setNavOpen] = useState(false)
   const { pathname } = useLocation()
 
-  // Close the mobile drawer whenever the route changes
+  // Close the drawer whenever the route changes
   useEffect(() => setNavOpen(false), [pathname])
 
   useEffect(() => {
@@ -20,17 +21,15 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
-      {navOpen && <div className={styles.scrim} onClick={() => setNavOpen(false)} aria-hidden="true" />}
-
-      <div className={styles.main}>
-        <TopBar onOpenNav={() => setNavOpen(true)} navOpen={navOpen} />
+      <AppHeader navOpen={navOpen} onOpenNav={() => setNavOpen(true)} />
+      <div className={styles.body}>
+        <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+        {navOpen && <div className={styles.scrim} onClick={() => setNavOpen(false)} aria-hidden="true" />}
         <main className={styles.content}>
-          <div className={styles.container}>
-            <Outlet />
-          </div>
+          <Outlet />
         </main>
       </div>
+      <FlowFooter />
     </div>
   )
 }

@@ -1,0 +1,124 @@
+.footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface);
+  border-top: 1.5px solid var(--color-frame);
+  box-shadow: 0 -3px 0 var(--color-bg), 0 -4px 0 var(--color-frame-dim);
+  position: relative;
+  z-index: 5;
+}
+
+.footer > :first-child { justify-self: start; }
+.footer > :last-child { justify-self: end; }
+
+.short { display: none; }
+
+.stepper {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 118px;
+}
+
+/* Connector to the next step */
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  left: calc(50% + 12px);
+  width: calc(100% - 24px);
+  height: 2px;
+  background: var(--color-border-strong);
+}
+
+.done:not(:last-child)::after {
+  background: var(--color-accent);
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+}
+
+.marker::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-disabled);
+}
+
+.done .marker::before {
+  background: var(--color-accent);
+}
+
+.current .marker {
+  border: 2px solid var(--color-accent);
+  font: 700 0.875rem/1 var(--font-sans);
+  color: var(--color-accent);
+}
+
+.current .marker::before {
+  display: none;
+}
+
+.number {
+  margin-top: var(--space-1);
+  font: 700 1.125rem/1.25rem var(--font-sans);
+  color: var(--color-paper);
+}
+
+.current .number {
+  visibility: hidden;
+}
+
+.label {
+  margin-top: 2px;
+  font: 500 0.8125rem/1rem var(--font-sans);
+  color: var(--color-paper);
+  white-space: nowrap;
+}
+
+.current .label {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.upcoming .number,
+.upcoming .label {
+  color: var(--color-text-disabled);
+}
+
+.spacer {
+  width: 1px;
+}
+
+@media (max-width: 1100px) {
+  .step { width: 92px; }
+}
+
+@media (max-width: 900px) {
+  .long { display: none; }
+  .short { display: inline; }
+}
+
+@media (max-width: 640px) {
+  .footer { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .step { width: 40px; }
+  .label { display: none; }
+  .current .marker { margin-bottom: 0; }
+}

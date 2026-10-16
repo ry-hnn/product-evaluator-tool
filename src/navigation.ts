@@ -1,23 +1,24 @@
-import { ClipboardList, GitBranch, Lightbulb, ListChecks, type LucideIcon } from 'lucide-react'
+import { BarChart3, Home, List, MessagesSquare, Network, type LucideIcon } from 'lucide-react'
 
-export interface NavDestination {
+export interface FlowStep {
   path: string
-  label: string
+  /** Label in the sidebar navigation */
+  navLabel: string
+  /** Label in the bottom stepper */
+  stepLabel: string
   icon: LucideIcon
 }
 
-/** Ordered to mirror the evaluation workflow: Evaluation → Process Map → Opportunities → Action Plan. */
-export const NAV_ITEMS: NavDestination[] = [
-  { path: '/evaluation', label: 'Evaluation', icon: ClipboardList },
-  { path: '/process-map', label: 'Process Map', icon: GitBranch },
-  { path: '/opportunities', label: 'Opportunities', icon: Lightbulb },
-  { path: '/action-plan', label: 'Action Plan', icon: ListChecks },
+/** The assessment flow, in order. Drives the sidebar, header status and bottom stepper. */
+export const FLOW_STEPS: FlowStep[] = [
+  { path: '/new-assessment', navLabel: 'New Assessment', stepLabel: 'Setup', icon: List },
+  { path: '/questionnaire', navLabel: 'Questionnaire', stepLabel: 'Answers', icon: MessagesSquare },
+  { path: '/process-map', navLabel: 'Process Map', stepLabel: 'Process Map', icon: Network },
+  { path: '/evaluation', navLabel: 'Evaluation', stepLabel: 'Evaluation', icon: BarChart3 },
 ]
 
-export const EVALUATION_STEPS = ['Understand', 'Map', 'Evaluate', 'Prioritize', 'Act'] as const
+export const HOME = { path: '/', label: 'Home', icon: Home }
 
-/** Placeholder evaluation context until real evaluations exist (Phase 1, Step 2+). */
-export const CURRENT_EVALUATION = {
-  name: 'Customer Service Workflow',
-  currentStepIndex: 0,
+export function flowIndexFor(pathname: string) {
+  return FLOW_STEPS.findIndex((step) => step.path === pathname)
 }

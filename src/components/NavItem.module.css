@@ -1,14 +1,12 @@
 .item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 38px;
-  padding: 0 var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  font: var(--text-label);
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
+  font: 500 0.9375rem/1.25rem var(--font-sans);
+  color: var(--color-text);
   transition:
     background-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
@@ -16,39 +14,40 @@
 
 .icon {
   flex-shrink: 0;
-  color: var(--color-text-tertiary);
-  transition: color var(--duration-fast) var(--ease);
+  color: var(--color-paper);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.number {
+  margin-right: var(--space-2);
+  font-weight: 700;
+  color: var(--color-amber);
+}
+
+.chevron {
+  display: none;
 }
 
 .item:hover {
-  background: var(--color-surface-muted);
-  color: var(--color-text);
-}
-
-.item:hover .icon {
-  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
 }
 
 .active,
 .active:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  font-weight: 600;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .active .icon,
-.active:hover .icon {
-  color: var(--color-accent);
+.active .number {
+  color: var(--color-on-accent);
 }
 
-/* Left rule reinforces "you are here" without relying on color alone */
-.active::before {
-  content: '';
-  position: absolute;
-  left: calc(-1 * var(--space-3));
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--color-accent);
+.active .chevron {
+  display: block;
 }

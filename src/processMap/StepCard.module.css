@@ -1,0 +1,207 @@
+.card {
+  --tone: var(--color-accent);
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px 52px minmax(0, 1fr) 28px;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) var(--space-3) var(--space-4);
+  border: 2px solid color-mix(in srgb, var(--tone) 75%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
+}
+
+.green { --tone: var(--color-accent); }
+.amber { --tone: var(--color-amber); }
+.cyan { --tone: var(--color-cyan); }
+.purple { --tone: var(--color-purple); }
+
+.card:hover {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 4%, var(--color-surface));
+}
+
+.selected,
+.selected:hover {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 6%, var(--color-surface));
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 4.5px color-mix(in srgb, var(--tone) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: var(--radius-full);
+  background: var(--tone);
+  font: 700 1.125rem/1 var(--font-sans);
+  color: var(--color-on-accent);
+}
+
+.icon {
+  margin-top: 2px;
+  color: var(--tone);
+}
+
+.main {
+  min-width: 0;
+}
+
+.title {
+  font: 600 1rem/1.375rem var(--font-sans);
+  color: var(--tone);
+}
+
+.select {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Stretch the select button over the whole card */
+.select::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.select:focus-visible {
+  outline: none;
+}
+
+.card:has(.select:focus-visible) {
+  outline: 2px solid var(--tone);
+  outline-offset: 3px;
+}
+
+.description {
+  margin-top: var(--space-1);
+  font: var(--text-supporting);
+  color: var(--color-text);
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.meta > div {
+  padding: 0 var(--space-3);
+  min-width: 0;
+}
+
+.meta > div:first-child {
+  padding-left: 0;
+}
+
+.meta > div + div {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.meta dt {
+  font: var(--text-meta);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--tone);
+}
+
+.meta dd {
+  margin: 2px 0 0;
+  font: var(--text-supporting);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* Menu sits above the stretched select button */
+.menuWrap {
+  position: relative;
+  z-index: 1;
+}
+
+.menuButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--tone);
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded='true'] {
+  background: var(--color-surface-raised);
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: 32px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: var(--space-1);
+  border: 1.5px solid var(--color-frame);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  box-shadow: var(--shadow-drawer);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: var(--text-label);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+
+.menu button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu .danger {
+  color: var(--color-coral);
+}
+
+@media (max-width: 640px) {
+  .card {
+    grid-template-columns: 32px minmax(0, 1fr) 28px;
+    padding: var(--space-3);
+  }
+  .icon { display: none; }
+  .meta { grid-template-columns: 1fr; gap: var(--space-2); }
+  .meta > div { padding: 0; }
+  .meta > div + div { border-left: 0; }
+}

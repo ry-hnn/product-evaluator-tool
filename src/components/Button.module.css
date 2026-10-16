@@ -5,8 +5,7 @@
   gap: var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  font: var(--text-label);
-  font-weight: 600;
+  font: 600 0.875rem/1 var(--font-sans);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -38,7 +37,7 @@
 }
 
 .lg {
-  height: 44px;
+  height: 46px;
   padding: 0 var(--space-5);
   font-size: 0.9375rem;
 }
@@ -53,13 +52,18 @@
 .primary:active:not(:disabled) { background: var(--color-accent-active); }
 
 .secondary {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
+  background: transparent;
+  border: 1.5px solid var(--color-frame);
   color: var(--color-text);
-  box-shadow: var(--shadow-xs);
 }
-.secondary:hover:not(:disabled) { background: var(--color-surface-muted); }
-.secondary:active:not(:disabled) { background: var(--color-border); }
+.secondary:hover:not(:disabled) { background: var(--color-surface-raised); }
+.secondary:active:not(:disabled) { background: var(--color-surface-muted); }
+
+.danger {
+  background: var(--color-coral);
+  color: var(--color-on-accent);
+}
+.danger:hover:not(:disabled) { background: var(--color-coral-hover); }
 
 .ghost {
   background: transparent;

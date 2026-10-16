@@ -1,0 +1,111 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--header-height);
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-surface);
+  border-bottom: 1.5px solid var(--color-frame);
+  box-shadow: 0 3px 0 var(--color-bg), 0 4px 0 var(--color-frame-dim);
+  position: relative;
+  z-index: 10;
+}
+
+.menu {
+  display: none;
+  padding: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  font: 400 2rem/1.1 var(--font-display);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--color-paper);
+  white-space: nowrap;
+}
+
+.tagline {
+  margin-top: var(--space-1);
+  padding-left: var(--space-5);
+  font: 500 0.9375rem/1.25rem var(--font-sans);
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.project {
+  margin: 0 0 0 auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1.5px solid var(--color-frame);
+  border-radius: var(--radius-md);
+  font: var(--text-label);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.project > div {
+  display: flex;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.project dt {
+  color: var(--color-text-secondary);
+}
+
+.project dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.projectName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusValue {
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+.motto {
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--color-frame-dim);
+  border-radius: var(--radius-md);
+  font: 500 0.8125rem/1rem var(--font-sans);
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+@media (max-width: 1280px) {
+  .motto { display: none; }
+}
+
+@media (max-width: 1024px) {
+  .menu { display: inline-flex; }
+}
+
+@media (max-width: 860px) {
+  .project { display: none; }
+}
+
+@media (max-width: 640px) {
+  .header { gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+  .brand svg { width: 36px; height: 36px; }
+  .title { font-size: 1.25rem; }
+  .tagline { display: none; }
+}
