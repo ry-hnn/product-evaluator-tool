@@ -6,6 +6,9 @@
  * "classify", "classified" and "classification".
  */
 
+/** One shared word ("email") is weak evidence that an answer refers to a step; two or more is a real link. */
+export const STRONG_FRICTION_LINK = 2
+
 /** Routine, rule-following work: moving, recording, or fetching information. */
 export const ROUTINE = [
   'receiv', 'record', 'log', 'updat', 'enter', 'input', 'copy', 'copie', 'transfer', 'sync', 'file', 'filing',
@@ -93,6 +96,11 @@ function significantStems(text: string): Map<string, string> {
   return stems
 }
 
+/** Specific (non-generic) words in a piece of text, as written. */
+export function significantTerms(text: string): string[] {
+  return [...significantStems(text).values()]
+}
+
 /** Specific words shared by a free-text answer and a step, e.g. "order", "lookup". */
 export function sharedTerms(answer: string, stepText: string): string[] {
   if (!answer.trim()) return []
@@ -110,6 +118,11 @@ export function actorType(responsible: string): 'system' | 'human' | 'unknown' {
 /** Inputs written with hedges like "(if available)" or "unknown". */
 export function hasUncertainty(text: string): boolean {
   return /\bif available\b|\bunknown\b|\bunclear\b|\btbd\b|\bnot sure\b|\?/.test(text.toLowerCase())
+}
+
+/** "A", "A and B", "A, B and C". */
+export function joinList(items: string[]): string {
+  return items.length <= 2 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 }
 
 export function quoteList(words: string[], max = 3): string {

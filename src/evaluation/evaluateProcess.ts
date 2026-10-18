@@ -1,6 +1,7 @@
 import { QUESTIONS } from '../conversation/questions'
-import { STRONG_FRICTION_LINK, evaluateStep, readRisk, type StepContext } from './evaluateStep'
-import { quoteList } from './text'
+import { evaluateStep, readRisk, type StepContext } from './evaluateStep'
+import { readInformationSources } from './information'
+import { STRONG_FRICTION_LINK, joinList, quoteList } from './text'
 import type {
   Confidence,
   EvaluationInput,
@@ -25,33 +26,44 @@ export const RECOMMENDATION_ORDER: Recommendation[] = ['automate', 'ai-assist', 
  * meaning, and none of them predicts savings or business outcomes.
  *
  * 1. Impact      high    = your friction answer shares 2+ specific terms with the step
- *                medium  = it shares one term (a weak link), or you told us
- *                          which outcomes matter
- *                unknown = neither
- *    Within the same impact level, more shared friction terms rank first.
+ *                medium  = it supports at least one outcome you selected (Q7),
+ *                          or your friction answer shares one term (a weak link)
+ *                low     = you selected outcomes, but the step supports none of them
+ *                unknown = no friction link and no outcomes selected
+ *    Within the same impact level, more shared friction terms rank first, then
+ *    more supported outcomes.
  * 2. Confidence  high / medium / low, from how complete the evidence is
- * 3. Feasibility high    = Automate with defined inputs and outputs
- *                medium  = AI Assist (needs a review loop), or Automate with gaps
- *                low     = inputs or outputs missing or uncertain
+ * 3. Feasibility high    = Automate with defined inputs and outputs and no
+ *                          unconfirmed system access
+ *                medium  = AI Assist (needs a review loop), or relies on a system
+ *                          whose access you haven't confirmed (Q6)
+ *                low     = inputs or outputs missing or uncertain, or an input
+ *                          isn't in the information sources you listed (Q6)
  * 4. Risk        lower process risk first; steps that send or change things
  *                outside the business count as one level riskier
  * 5. Process order, earlier steps first
  */
-const IMPACT_RANK: Record<Impact, number> = { high: 0, medium: 1, unknown: 2 }
+const IMPACT_RANK: Record<Impact, number> = { high: 0, medium: 1, unknown: 2, low: 3 }
 const CONFIDENCE_RANK: Record<Confidence, number> = { high: 0, medium: 1, low: 2 }
 const FEASIBILITY_RANK: Record<Feasibility, number> = { high: 0, medium: 1, low: 2 }
 const RISK_RANK: Record<RiskLevel, number> = { low: 0, moderate: 1, depends: 2, unknown: 2, high: 3 }
 
-function impactOf(finding: StepFinding, impactAnswered: boolean): Impact {
+const supportedOutcomes = (finding: StepFinding) => finding.outcomeFit.filter((o) => o.supported)
+
+function impactOf(finding: StepFinding, outcomesSelected: boolean): Impact {
   const links = finding.signals.frictionMatches.length
   if (links >= STRONG_FRICTION_LINK) return 'high'
-  return links === 1 || impactAnswered ? 'medium' : 'unknown'
+  if (links === 1 || supportedOutcomes(finding).length) return 'medium'
+  // Without selected outcomes we don't know the user's goals, so we don't guess
+  return outcomesSelected ? 'low' : 'unknown'
 }
 
 function feasibilityOf(finding: StepFinding): Feasibility {
   const detailsGap = finding.missingInfo.some((m) => /inputs|outputs|uncertain/.test(m))
-  if (detailsGap) return 'low'
-  return finding.recommendation === 'automate' ? 'high' : 'medium'
+  const sourceGap = finding.informationFlags.some((f) => f.kind === 'not-in-sources' || f.kind === 'unclear-sources')
+  if (detailsGap || sourceGap) return 'low'
+  const unconfirmedAccess = finding.informationFlags.some((f) => f.kind === 'integration')
+  return finding.recommendation === 'automate' && !unconfirmedAccess ? 'high' : 'medium'
 }
 
 function stepRisk(finding: StepFinding, processRisk: RiskLevel): RiskLevel {
@@ -59,20 +71,39 @@ function stepRisk(finding: StepFinding, processRisk: RiskLevel): RiskLevel {
   return processRisk === 'low' ? 'moderate' : processRisk === 'moderate' ? 'high' : processRisk
 }
 
-function rationaleFor(o: Omit<Opportunity, 'rationale'>, finding: StepFinding): string[] {
+function rationaleFor(o: Omit<Opportunity, 'rationale'>, finding: StepFinding, selectedOutcomes: string[]): string[] {
   const links = finding.signals.frictionMatches
+  const supported = supportedOutcomes(finding)
   const impact = {
     high: `Impact: high. It matches friction you described (${quoteList(links)}).`,
     medium:
-      links.length === 1
+      links.length === 1 && !supported.length
         ? `Impact: medium. Your friction answer only loosely touches this step ("${links[0]}").`
-        : 'Impact: medium. It supports the outcomes you selected, but you did not single it out as a problem.',
+        : 'Impact: medium. It supports outcomes you selected, but you did not single it out as a problem.',
+    low: "Impact: low. It doesn't clearly support any of the outcomes you selected.",
     unknown: 'Impact: unknown. Describe the friction and the outcomes that matter in the questionnaire to rank this better.',
   }[o.impact]
+
+  let outcomes: string
+  if (!selectedOutcomes.length) {
+    outcomes = 'Outcomes: none selected, so fit with your goals is unknown.'
+  } else {
+    const parts: string[] = []
+    if (supported.length) parts.push(`supports ${supported.map((f) => `${f.outcome} (${f.reason})`).join('; ')}`)
+    const unsupported = finding.outcomeFit.filter((f) => !f.supported)
+    if (unsupported.length) parts.push(`doesn't clearly support ${unsupported.map((f) => `${f.outcome} (${f.reason})`).join('; ')}`)
+    outcomes = `Outcomes: ${parts.join('. It ')}.`
+  }
+
+  const access = finding.informationFlags.filter((f) => f.kind === 'integration').map((f) => f.detail)
   const feasibility = {
     high: 'Feasibility: high. Rule-based work with defined inputs and outputs.',
-    medium: 'Feasibility: medium. Needs a human review loop or some setup before it can run reliably.',
-    low: 'Feasibility: low. Inputs or outputs are missing or uncertain.',
+    medium: access.length
+      ? `Feasibility: medium. Depends on access to ${access.join(' and ')}, which isn't confirmed yet.`
+      : 'Feasibility: medium. Needs a human review loop or some setup before it can run reliably.',
+    low: finding.informationFlags.some((f) => f.kind === 'not-in-sources' || f.kind === 'unclear-sources')
+      ? "Feasibility: low. Some of the information it needs isn't confirmed to be available."
+      : 'Feasibility: low. Inputs or outputs are missing or uncertain.',
   }[o.feasibility]
   const risk = {
     low: 'Risk: low.',
@@ -81,10 +112,10 @@ function rationaleFor(o: Omit<Opportunity, 'rationale'>, finding: StepFinding): 
     depends: 'Risk: depends on the situation.',
     unknown: 'Risk: not yet known.',
   }[o.risk]
-  return [impact, `Evidence: ${o.confidence} confidence.`, feasibility, risk]
+  return [impact, outcomes, `Evidence: ${o.confidence} confidence.`, feasibility, risk]
 }
 
-function prioritize(findings: StepFinding[], processRisk: RiskLevel, impactAnswered: boolean): Opportunity[] {
+function prioritize(findings: StepFinding[], processRisk: RiskLevel, selectedOutcomes: string[]): Opportunity[] {
   return findings
     .filter((f): f is StepFinding & { recommendation: 'automate' | 'ai-assist' } =>
       f.recommendation === 'automate' || f.recommendation === 'ai-assist',
@@ -95,23 +126,29 @@ function prioritize(findings: StepFinding[], processRisk: RiskLevel, impactAnswe
         stepNumber: f.stepNumber,
         name: f.name,
         recommendation: f.recommendation,
-        impact: impactOf(f, impactAnswered),
+        impact: impactOf(f, selectedOutcomes.length > 0),
         feasibility: feasibilityOf(f),
         risk: stepRisk(f, processRisk),
         confidence: f.confidence,
       }
-      return { ...base, rationale: rationaleFor(base, f), frictionLinks: f.signals.frictionMatches.length }
+      return {
+        ...base,
+        rationale: rationaleFor(base, f, selectedOutcomes),
+        frictionLinks: f.signals.frictionMatches.length,
+        outcomeLinks: supportedOutcomes(f).length,
+      }
     })
     .sort(
       (a, b) =>
         IMPACT_RANK[a.impact] - IMPACT_RANK[b.impact] ||
         b.frictionLinks - a.frictionLinks ||
+        b.outcomeLinks - a.outcomeLinks ||
         CONFIDENCE_RANK[a.confidence] - CONFIDENCE_RANK[b.confidence] ||
         FEASIBILITY_RANK[a.feasibility] - FEASIBILITY_RANK[b.feasibility] ||
         RISK_RANK[a.risk] - RISK_RANK[b.risk] ||
         a.stepNumber - b.stepNumber,
     )
-    .map(({ frictionLinks: _, ...o }) => o)
+    .map(({ frictionLinks: _f, outcomeLinks: _o, ...o }) => o)
 }
 
 function excerpt(text: string, max = 160) {
@@ -129,7 +166,10 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
   }))
 
   const processRisk = readRisk(answers.risk)
-  const impactChoices = answers.impact?.choices ?? []
+  const informationSources = readInformationSources(answers.information)
+  const selectedOutcomes = answers.impact?.choices ?? []
+  // The free-text note on Q7 only describes "Something else"
+  const outcomeNote = selectedOutcomes.includes('Something else') ? text('impact') : ''
 
   const goalAnswer = text('goal')
   const goal = goalAnswer
@@ -143,6 +183,8 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
     goal,
     processDescription: text('process') || null,
     processRisk,
+    informationSources,
+    selectedOutcomes,
     missingAnswers,
   }
 
@@ -167,6 +209,10 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
     judgment: text('judgment'),
     risk: processRisk,
     riskNote: processRisk === 'unknown' ? '' : text('risk'),
+    information: informationSources,
+    outcomes: selectedOutcomes,
+    outcomeNote,
+    steps,
   }
   const findings = steps.map((step, i) => evaluateStep(step, i, context))
   findings.forEach((f) => counts[f.recommendation]++)
@@ -195,7 +241,7 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
     )
   }
 
-  const opportunities = prioritize(findings, processRisk, impactChoices.length > 0)
+  const opportunities = prioritize(findings, processRisk, selectedOutcomes)
 
   // Risks and dependencies
   const risks: string[] = []
@@ -209,6 +255,23 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
   const automatedSystemSteps = findings.filter((f) => f.recommendation !== 'keep-human' && f.signals.actor === 'system')
   if (systems.length && automatedSystemSteps.length) {
     risks.push(`Automation depends on reliable access to ${systems.join(', ')} (for example an API or export). Confirm this before building anything.`)
+  }
+  // Q6: what the user said about where information lives
+  if (informationSources.systems.length >= 2 || informationSources.fragmentation) {
+    const named = informationSources.systems.length >= 2 ? ` (${informationSources.systems.join(', ')})` : ''
+    const evidence = informationSources.fragmentation ? `: "${informationSources.fragmentation}"` : ''
+    risks.push(
+      `Your answer about information suggests it is spread across separate places${named}${evidence}. Steps that combine them need an integration or manual copying.`,
+    )
+  }
+  if (informationSources.status === 'unclear') {
+    risks.push(`Information sources are unclear (${informationSources.unclearReason}), so data access and integration needs can't be judged yet.`)
+  }
+  const sourceGapSteps = findings.filter((f) => f.informationFlags.some((g) => g.kind === 'not-in-sources'))
+  if (sourceGapSteps.length) {
+    risks.push(
+      `Some inputs aren't in the information sources you listed (${sourceGapSteps.map((f) => `step ${f.stepNumber}`).join(', ')}); they may be missing, informal, or stored somewhere not yet mentioned.`,
+    )
   }
   if (counts['ai-assist']) {
     risks.push('AI-assisted steps need a review loop and real examples to check accuracy; AI output can be confidently wrong.')
@@ -240,8 +303,26 @@ export function evaluateProcess(input: EvaluationInput): ProcessAssessment {
       }
     }
   }
-  if (systems.length && automatedSystemSteps.length) {
-    openQuestions.push(`Can ${systems.join(' and ')} be accessed programmatically, and who owns ${systems.length === 1 ? 'it' : 'them'}?`)
+  for (const f of findings) {
+    for (const flag of f.informationFlags.filter((g) => g.kind === 'not-in-sources')) {
+      openQuestions.push(`Step ${f.stepNumber} (${f.name}): where does "${flag.detail}" come from? It isn't in the information sources you listed.`)
+    }
+  }
+  if (informationSources.status === 'unclear') {
+    openQuestions.push('Which specific systems, documents, or people does this process get its information from?')
+  }
+  if (informationSources.fragmentation && informationSources.systems.length < 2) {
+    openQuestions.push('Your information answer says it is spread out. Which systems or places is it spread across?')
+  }
+  // Systems to confirm access for: those already responsible for steps, plus those named in Q6 that steps rely on
+  const namedAndUsed = findings.flatMap((f) => f.informationFlags.filter((g) => g.kind === 'integration').map((g) => g.detail))
+  const known = automatedSystemSteps.length ? systems : []
+  const extra = namedAndUsed.filter((n) => !known.some((k) => k.toLowerCase().includes(n.toLowerCase())))
+  const accessToConfirm = [...new Set([...known, ...extra])]
+  if (accessToConfirm.length) {
+    openQuestions.push(
+      `Can ${joinList(accessToConfirm)} be accessed programmatically, and who owns ${accessToConfirm.length === 1 ? 'it' : 'them'}?`,
+    )
   }
 
   // Ordered next actions: missing answers first if they block ranking, then opportunities, then gaps

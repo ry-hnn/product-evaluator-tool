@@ -30,6 +30,37 @@ export interface StepSignals {
   actor: 'system' | 'human' | 'unknown'
 }
 
+export interface InformationFlag {
+  /**
+   * not-in-sources: an input isn't in the sources the user listed (Q6) or produced earlier
+   * unclear-sources: Q6 is too vague to check this step's inputs
+   * integration: the step relies on a system the user named; access is unconfirmed
+   * fragmented: the step needs information from two or more named systems
+   */
+  kind: 'not-in-sources' | 'unclear-sources' | 'integration' | 'fragmented'
+  message: string
+  /** The input or system the flag is about. */
+  detail: string
+}
+
+/** What the user told us about where information lives (Q6). */
+export interface InformationSources {
+  status: 'unanswered' | 'unclear' | 'clear'
+  text: string
+  /** Systems named in the answer, exactly as written. Never inferred. */
+  systems: string[]
+  /** Phrase in the answer that says information is spread out, if any. */
+  fragmentation: string | null
+  unclearReason: string | null
+}
+
+/** How a step relates to one outcome the user selected (Q7). */
+export interface OutcomeFit {
+  outcome: string
+  supported: boolean
+  reason: string
+}
+
 export interface StepFinding {
   stepId: string
   stepNumber: number
@@ -46,9 +77,13 @@ export interface StepFinding {
   confidenceExplanation: string
   nextAction: string
   signals: StepSignals
+  informationFlags: InformationFlag[]
+  /** One entry per selected outcome; empty for Keep Human / Investigate or when none were selected. */
+  outcomeFit: OutcomeFit[]
 }
 
-export type Impact = 'high' | 'medium' | 'unknown'
+/** `low` = outcomes were selected but the step doesn't clearly support any of them. */
+export type Impact = 'high' | 'medium' | 'low' | 'unknown'
 export type Feasibility = 'high' | 'medium' | 'low'
 
 /** An Automate or AI Assist step, ranked by the ordered criteria in `prioritize`. */
@@ -83,6 +118,9 @@ export interface ProcessAssessment {
   goal: { text: string; source: 'questionnaire' | 'setup' } | null
   processDescription: string | null
   processRisk: RiskLevel
+  informationSources: InformationSources
+  /** Outcomes chosen in Q7, empty if not answered. */
+  selectedOutcomes: string[]
   stepCount: number
   counts: Record<Recommendation, number>
   findings: StepFinding[]

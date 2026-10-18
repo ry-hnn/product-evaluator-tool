@@ -23,6 +23,19 @@ const RISK_LABEL = {
   unknown: 'Not answered',
 } as const
 
+function sourcesLabel({ informationSources: s }: ProcessAssessment): string {
+  if (s.status === 'unanswered') return 'Not answered'
+  if (s.systems.length) return s.systems.join(', ')
+  return s.status === 'unclear' ? 'Unclear from your answer' : 'None named specifically'
+}
+
+const FLAG_LABEL = {
+  'not-in-sources': 'Source not listed',
+  'unclear-sources': 'Source unclear',
+  integration: 'Access to confirm',
+  fragmented: 'Several systems',
+} as const
+
 export function EvaluationPage() {
   const navigate = useNavigate()
   const { project } = useProject()
@@ -164,6 +177,14 @@ function Assessment({ assessment, onEditStep }: { assessment: ProcessAssessment;
           <div>
             <dt>Consequence of mistakes</dt>
             <dd className={styles.value}>{RISK_LABEL[assessment.processRisk]}</dd>
+          </div>
+          <div>
+            <dt>Systems you named</dt>
+            <dd>{sourcesLabel(assessment)}</dd>
+          </div>
+          <div>
+            <dt>Outcomes that matter</dt>
+            <dd>{assessment.selectedOutcomes.length ? assessment.selectedOutcomes.join(', ') : 'Not selected yet'}</dd>
           </div>
         </dl>
 
@@ -334,6 +355,40 @@ function FindingCard({ finding: f, onEdit }: { finding: StepFinding; onEdit: () 
             )}
           </dd>
         </div>
+        {(f.recommendation === 'automate' || f.recommendation === 'ai-assist') && (
+          <div>
+            <dt className={styles.fieldLabel}>Your outcomes</dt>
+            <dd>
+              {f.outcomeFit.length ? (
+                <ul className={styles.compactList}>
+                  {f.outcomeFit.map((o) => (
+                    <li key={o.outcome} className={o.supported ? undefined : styles.unsupported}>
+                      <span className="visually-hidden">{o.supported ? 'Supports' : 'Does not clearly support'}: </span>
+                      <span aria-hidden="true">{o.supported ? '✓ ' : '– '}</span>
+                      <strong>{o.outcome}</strong>: {o.reason}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                'No outcomes selected in the questionnaire, so fit is unknown.'
+              )}
+            </dd>
+          </div>
+        )}
+        {f.informationFlags.length > 0 && (
+          <div>
+            <dt className={styles.fieldLabel}>Information and systems</dt>
+            <dd>
+              <ul className={styles.compactList}>
+                {f.informationFlags.map((flag) => (
+                  <li key={flag.kind + flag.detail}>
+                    <strong>{FLAG_LABEL[flag.kind]}:</strong> {flag.message}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        )}
         <div className={styles.fieldWide}>
           <dt className={styles.fieldLabel}>Confidence</dt>
           <dd>{f.confidenceExplanation}</dd>
@@ -373,6 +428,17 @@ function Methodology() {
             judgment answer clearly points to a step, it stays human-led. Your friction answer raises a step's impact.
           </li>
           <li>
+            <strong>Information and systems.</strong> Each step's inputs are checked against the information sources
+            you listed and the outputs of earlier steps. Inputs that aren't covered are flagged, and steps that rely on a
+            system you named are marked "access to confirm". Only systems you actually named are used; if your answer is
+            too general, steps are flagged for confirmation instead.
+          </li>
+          <li>
+            <strong>Outcomes.</strong> Each Automate or AI Assist step is checked against the outcomes you selected with
+            simple rules (for example, AI-assisted work only reduces errors if every output is reviewed). Outcomes affect
+            ranking and explanations, never whether a step is safe to change. With no outcomes selected, fit stays unknown.
+          </li>
+          <li>
             <strong>Safety.</strong> Steps that send or change things outside the business always keep a human approval
             before they execute, even when the preparation can be automated.
           </li>
@@ -381,8 +447,8 @@ function Methodology() {
             Gaps include missing step details, an unanswered risk question, or conflicting signals.
           </li>
           <li>
-            <strong>Priority</strong> orders Automate and AI Assist steps by impact, then confidence, then feasibility,
-            then risk. These are ordered categories, not scores. They do not estimate time or cost savings.
+            <strong>Priority</strong> orders Automate and AI Assist steps by impact (friction you described, then
+            outcomes you selected), then confidence, then feasibility, then risk. These are ordered categories, not scores. They do not estimate time or cost savings.
           </li>
         </ul>
         <p className={styles.muted}>

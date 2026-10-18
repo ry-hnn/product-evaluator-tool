@@ -6,13 +6,16 @@ import {
   JUDGMENT,
   RECORD_CHANGE,
   ROUTINE,
+  STRONG_FRICTION_LINK,
   actorType,
   findKeywords,
   hasUncertainty,
   quoteList,
   sharedTerms,
 } from './text'
-import type { Confidence, Recommendation, RiskLevel, StepFinding, StepSignals } from './types'
+import { informationFlagsFor } from './information'
+import { outcomeFitFor } from './outcomes'
+import type { Confidence, InformationSources, Recommendation, RiskLevel, StepFinding, StepSignals } from './types'
 
 /** Process-level facts from the questionnaire that every step is judged against. */
 export interface StepContext {
@@ -20,6 +23,11 @@ export interface StepContext {
   judgment: string
   risk: RiskLevel
   riskNote: string
+  information: InformationSources
+  outcomes: string[]
+  outcomeNote: string
+  /** All steps, so inputs can be traced to earlier outputs. */
+  steps: ProcessStep[]
 }
 
 export function readRisk(answer: Answer | undefined): RiskLevel {
@@ -30,9 +38,6 @@ export function readRisk(answer: Answer | undefined): RiskLevel {
   if (choice.startsWith('High')) return 'high'
   return 'depends'
 }
-
-/** One shared word ("email") is weak evidence that an answer refers to a step; two or more is a real link. */
-export const STRONG_FRICTION_LINK = 2
 
 const PLACEHOLDER_NAME = /^(new step|untitled( step)?|step \d+)?$/i
 
@@ -139,7 +144,7 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
   }
 
   if (signals.actor === 'system') {
-    reasons.push(`It's already handled by a system ("${step.responsible}"), so the data is likely accessible.`)
+    reasons.push(`It's already handled by a system ("${step.responsible}"), so the data already exists digitally; whether it can be accessed automatically still needs confirming.`)
   } else if (signals.actor === 'human' && recommendation !== 'keep-human') {
     reasons.push(`It's currently done by people ("${step.responsible}").`)
   }
@@ -230,7 +235,24 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
   if (assessed && context.risk === 'depends' && !context.riskNote.trim()) {
     missingInfo.push('When mistakes are serious (you answered "It depends" without detail).')
   }
-  const allDoubts = [...missingInfo.map((m) => `missing: ${m.replace(/\.$/, '').toLowerCase()}`), ...doubts]
+  // Q6 and Q7 run after classification: they add flags and explanations but never change the recommendation
+  const informationFlags = informationFlagsFor(step, index, context.steps, context.information, recommendation)
+  const outcomeFit = outcomeFitFor(recommendation, signals, fullText, context.outcomes, context.outcomeNote)
+
+  // An input already marked uncertain ("if available") is counted once, not twice
+  const sourceGaps = informationFlags
+    .filter((f) => f.kind === 'unclear-sources' || (f.kind === 'not-in-sources' && !hasUncertainty(f.detail)))
+    .map((f) => `unconfirmed source for ${f.detail.toLowerCase()}`)
+  const allDoubts = [
+    ...missingInfo.map((m) => `missing: ${m.replace(/\.$/, '').toLowerCase()}`),
+    ...sourceGaps,
+    ...doubts,
+  ]
+
+  const supported = outcomeFit.filter((o) => o.supported)
+  if (supported.length) {
+    reasons.push(`It supports outcomes you selected: ${supported.map((o) => `${o.outcome} (${o.reason})`).join('; ')}.`)
+  }
   const { confidence, explanation } = confidenceFrom(allDoubts, recommendation)
 
   const output = firstLine(step.outputs) || 'the result'
@@ -305,5 +327,7 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
     confidenceExplanation: explanation,
     nextAction,
     signals,
+    informationFlags,
+    outcomeFit,
   }
 }
