@@ -80,12 +80,17 @@ export type ProcessMapAction =
   | { type: 'insert'; afterId: string | null }
   | { type: 'remove'; id: string }
   | { type: 'move'; id: string; direction: -1 | 1 }
+  /** Swap in a whole map, e.g. an empty one for a new assessment or the demo steps. */
+  | { type: 'replace'; steps: ProcessStep[] }
 
-let nextId = SAMPLE_STEPS.length + 1
+/** Unique across page loads, so restored maps never get duplicate step ids. */
+function newStepId(): string {
+  return `step-${crypto.randomUUID()}`
+}
 
 function newStep(): ProcessStep {
   return {
-    id: `step-${nextId++}`,
+    id: newStepId(),
     name: 'New Step',
     description: '',
     responsible: RESPONSIBLE_OPTIONS[1],
@@ -96,6 +101,8 @@ function newStep(): ProcessStep {
 }
 
 export const INITIAL_PROCESS_MAP: ProcessMapState = { steps: SAMPLE_STEPS, selectedId: 'step-2' }
+
+export const EMPTY_PROCESS_MAP: ProcessMapState = { steps: [], selectedId: null }
 
 export function processMapReducer(state: ProcessMapState, action: ProcessMapAction): ProcessMapState {
   switch (action.type) {
@@ -121,6 +128,9 @@ export function processMapReducer(state: ProcessMapState, action: ProcessMapActi
       return { steps, selectedId: neighbour?.id ?? null }
     }
 
+    case 'replace':
+      return { steps: action.steps, selectedId: action.steps[0]?.id ?? null }
+
     case 'move': {
       const index = state.steps.findIndex((s) => s.id === action.id)
       const target = index + action.direction
@@ -130,6 +140,11 @@ export function processMapReducer(state: ProcessMapState, action: ProcessMapActi
       return { ...state, steps }
     }
   }
+}
+
+/** True when the map is exactly the untouched demo workflow. */
+export function isSampleMap(steps: ProcessStep[]): boolean {
+  return JSON.stringify(steps) === JSON.stringify(SAMPLE_STEPS)
 }
 
 /** First line of a multi-line field, for compact display. */

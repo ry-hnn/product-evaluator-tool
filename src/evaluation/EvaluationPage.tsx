@@ -7,8 +7,9 @@ import { Panel } from '../components/Panel'
 import { useConversation } from '../conversation/ConversationContext'
 import { submittedAnswers } from '../conversation/conversationState'
 import type { QuestionId } from '../conversation/questions'
-import { SAMPLE_ANSWERS } from '../conversation/sampleAnswers'
+import { useAssessment } from '../persistence/AssessmentContext'
 import { useProcessMap } from '../processMap/ProcessMapContext'
+import { isSampleMap } from '../processMap/processMapState'
 import { useProject } from '../project/ProjectContext'
 import { CATEGORY, CONFIDENCE_LABEL } from './categories'
 import { RECOMMENDATION_ORDER, evaluateProcess } from './evaluateProcess'
@@ -41,6 +42,9 @@ export function EvaluationPage() {
   const { project } = useProject()
   const { state: conversation, dispatch: conversationDispatch } = useConversation()
   const { state: map, dispatch: mapDispatch } = useProcessMap()
+  const { loadDemo } = useAssessment()
+  // Offer the demo only when it can't overwrite real work
+  const canLoadDemo = conversation.completed.length === 0 && (map.steps.length === 0 || isSampleMap(map.steps))
 
   // Recomputed from current answers and map, so every edit is reflected immediately
   const assessment = useMemo(
@@ -82,9 +86,9 @@ export function EvaluationPage() {
         {assessment.missingAnswers.length > 0 && (
           <MissingAnswersNotice
             assessment={assessment}
-            canLoadSample={conversation.completed.length === 0}
+            canLoadSample={canLoadDemo}
             onEdit={editQuestion}
-            onLoadSample={() => conversationDispatch({ type: 'load', answers: SAMPLE_ANSWERS })}
+            onLoadSample={loadDemo}
           />
         )}
 
@@ -142,7 +146,7 @@ function MissingAnswersNotice({
           <p className={styles.sampleRow}>
             Exploring the demo?{' '}
             <Button variant="link" className={styles.wrapLink} onClick={onLoadSample}>
-              Load sample answers for the customer email workflow
+              Load the customer email demo (sample answers and process map)
             </Button>
           </p>
         )}

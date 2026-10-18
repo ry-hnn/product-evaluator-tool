@@ -77,6 +77,14 @@
   text-overflow: ellipsis;
 }
 
+.saved {
+  color: var(--color-text-secondary);
+}
+
+.notSaved {
+  color: var(--color-coral);
+}
+
 .statusValue {
   font-weight: 700;
   color: var(--color-accent);

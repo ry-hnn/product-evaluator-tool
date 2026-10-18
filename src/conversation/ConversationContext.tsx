@@ -15,9 +15,15 @@ interface ConversationContextValue {
 const ConversationContext = createContext<ConversationContextValue | null>(null)
 
 /** Holds the evaluation conversation above the router so answers survive navigation. */
-export function ConversationProvider({ children }: { children: ReactNode }) {
-  const [state, baseDispatch] = useReducer(conversationReducer, undefined, createInitialState)
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+interface ConversationProviderProps {
+  children: ReactNode
+  initial?: ConversationState
+  initialUpdatedAt?: number | null
+}
+
+export function ConversationProvider({ children, initial, initialUpdatedAt = null }: ConversationProviderProps) {
+  const [state, baseDispatch] = useReducer(conversationReducer, initial, (restored) => restored ?? createInitialState())
+  const [updatedAt, setUpdatedAt] = useState<number | null>(initialUpdatedAt)
 
   const dispatch = useCallback((action: ConversationAction) => {
     baseDispatch(action)

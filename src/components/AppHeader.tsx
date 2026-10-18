@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { FLOW_STEPS, flowIndexFor } from '../navigation'
+import { useAssessment } from '../persistence/AssessmentContext'
 import { useProject } from '../project/ProjectContext'
 import { BrandMark } from './BrandMark'
 import styles from './AppHeader.module.css'
@@ -10,10 +11,13 @@ interface AppHeaderProps {
   onOpenNav: () => void
 }
 
+const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+
 export function AppHeader({ navOpen, onOpenNav }: AppHeaderProps) {
   const { project } = useProject()
   const { pathname } = useLocation()
   const index = flowIndexFor(pathname)
+  const { saveStatus, savedAt } = useAssessment()
 
   return (
     <header className={styles.header}>
@@ -54,6 +58,16 @@ export function AppHeader({ navOpen, onOpenNav }: AppHeaderProps) {
                 {FLOW_STEPS.length}
               </>
             )}
+          </dd>
+        </div>
+        <div>
+          <dt>Saved:</dt>
+          <dd role="status" className={saveStatus === 'saved' ? styles.saved : styles.notSaved}>
+            {saveStatus === 'unavailable'
+              ? 'Not saved (browser storage unavailable)'
+              : savedAt
+                ? `On this device · ${timeFormat.format(savedAt)}`
+                : 'On this device'}
           </dd>
         </div>
       </dl>

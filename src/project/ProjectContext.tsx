@@ -15,30 +15,47 @@ export const PROCESS_TYPES = [
   'Other',
 ]
 
-const INITIAL_PROJECT: Project = {
+/** The demo project, matching the sample customer-service email workflow. */
+export const SAMPLE_PROJECT: Project = {
   name: 'Customer Service Email Workflow',
   processType: 'Customer Service',
   businessGoal: 'Improve response time and reduce manual work in customer service.',
 }
 
+export const EMPTY_PROJECT: Project = { name: '', processType: PROCESS_TYPES[0], businessGoal: '' }
+
 interface ProjectContextValue {
   project: Project
   updateProject: (changes: Partial<Project>) => void
+  replaceProject: (project: Project) => void
   updatedAt: number | null
 }
 
 const ProjectContext = createContext<ProjectContextValue | null>(null)
 
-export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [project, setProject] = useState(INITIAL_PROJECT)
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+interface ProjectProviderProps {
+  children: ReactNode
+  initial?: Project
+  initialUpdatedAt?: number | null
+}
+
+export function ProjectProvider({ children, initial = SAMPLE_PROJECT, initialUpdatedAt = null }: ProjectProviderProps) {
+  const [project, setProject] = useState(initial)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(initialUpdatedAt)
 
   const updateProject = useCallback((changes: Partial<Project>) => {
     setProject((current) => ({ ...current, ...changes }))
     setUpdatedAt(Date.now())
   }, [])
 
-  return <ProjectContext.Provider value={{ project, updateProject, updatedAt }}>{children}</ProjectContext.Provider>
+  const replaceProject = useCallback((next: Project) => {
+    setProject(next)
+    setUpdatedAt(Date.now())
+  }, [])
+
+  return (
+    <ProjectContext.Provider value={{ project, updateProject, replaceProject, updatedAt }}>{children}</ProjectContext.Provider>
+  )
 }
 
 export function useProject() {

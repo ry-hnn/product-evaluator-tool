@@ -1,9 +1,12 @@
-import { Lightbulb, Mail, X } from 'lucide-react'
+import { FilePlus2, Lightbulb, Mail, X } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useConversation } from '../conversation/ConversationContext'
 import { FLOW_STEPS, HOME } from '../navigation'
 import { useProcessMap } from '../processMap/ProcessMapContext'
+import { useAssessment } from '../persistence/AssessmentContext'
 import { useProject } from '../project/ProjectContext'
+import { ConfirmDialog } from './ConfirmDialog'
 import { NavItem } from './NavItem'
 import styles from './Sidebar.module.css'
 
@@ -32,6 +35,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         ))}
       </nav>
 
+      <NewAssessmentButton />
+
       <hr className={styles.rule} />
 
       <QuickInfo />
@@ -47,13 +52,42 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   )
 }
 
+function NewAssessmentButton() {
+  const { startNewAssessment } = useAssessment()
+  const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <>
+      <button type="button" className={styles.newButton} onClick={() => setConfirming(true)}>
+        <FilePlus2 size={18} aria-hidden="true" />
+        Start new assessment
+      </button>
+      <ConfirmDialog
+        open={confirming}
+        title="Start new assessment?"
+        message="This clears the current project details, questionnaire answers, and process map. It can't be undone."
+        confirmLabel="Clear and start new"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          startNewAssessment()
+          setConfirming(false)
+          navigate('/new-assessment')
+        }}
+      />
+    </>
+  )
+}
+
 function QuickInfo() {
   const { project, updatedAt: projectUpdated } = useProject()
   const { updatedAt: conversationUpdated } = useConversation()
   const { state: map, updatedAt: mapUpdated } = useProcessMap()
   const [loadedAt] = useState(() => Date.now())
 
-  const lastUpdated = new Date(Math.max(loadedAt, projectUpdated ?? 0, conversationUpdated ?? 0, mapUpdated ?? 0))
+  // Most recent change across all stores (restored saves carry their save time); otherwise when the app opened
+  const changes = [projectUpdated, conversationUpdated, mapUpdated].filter((t): t is number => t !== null)
+  const lastUpdated = new Date(changes.length ? Math.max(...changes) : loadedAt)
 
   return (
     <section className={styles.quickInfo} aria-labelledby="quick-info-heading">

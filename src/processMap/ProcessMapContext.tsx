@@ -14,9 +14,15 @@ interface ProcessMapContextValue {
 
 const ProcessMapContext = createContext<ProcessMapContextValue | null>(null)
 
-export function ProcessMapProvider({ children }: { children: ReactNode }) {
-  const [state, baseDispatch] = useReducer(processMapReducer, INITIAL_PROCESS_MAP)
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+interface ProcessMapProviderProps {
+  children: ReactNode
+  initial?: ProcessMapState
+  initialUpdatedAt?: number | null
+}
+
+export function ProcessMapProvider({ children, initial = INITIAL_PROCESS_MAP, initialUpdatedAt = null }: ProcessMapProviderProps) {
+  const [state, baseDispatch] = useReducer(processMapReducer, initial)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(initialUpdatedAt)
 
   const dispatch = useCallback((action: ProcessMapAction) => {
     baseDispatch(action)

@@ -4,6 +4,7 @@ import { Badge } from '../components/Badge'
 import { Panel } from '../components/Panel'
 import { Toggle } from '../components/Toggle'
 import { useProcessMap } from './ProcessMapContext'
+import { isSampleMap } from './processMapState'
 import { StepCard } from './StepCard'
 import { StepDetails } from './StepDetails'
 import { toneFor } from './stepAppearance'
@@ -23,7 +24,7 @@ export function ProcessMapPage() {
         title="Process Map"
         subtitle={
           <>
-            Visual representation of your current workflow <Badge>Sample data</Badge>
+            Visual representation of your current workflow {isSampleMap(steps) && <Badge>Sample data</Badge>}
           </>
         }
         actions={<Toggle label="Edit Mode" icon={<SquarePen size={18} />} checked={editMode} onChange={setEditMode} />}

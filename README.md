@@ -4,7 +4,7 @@ Decision-support tool that helps business owners, operations managers, and consu
 understand a business process and decide where workflow changes, automation, AI assistance,
 or human judgment belong.
 
-**Status:** Phase 1 — guided questionnaire, editable process map, and a rule-based evaluation engine (all in-memory, in the browser). No LLM, backend, or auth.
+**Status:** Phase 1 — guided questionnaire, editable process map, and a rule-based evaluation engine Progress is saved in the browser (this device only). No LLM, backend, or auth.
 
 ## Run
 
@@ -25,6 +25,7 @@ npm run build    # type-check and production build
 - `src/processMap/` — process map: sample steps, reducer, step cards, step details editor
 - `src/evaluation/` — evaluation engine (pure TypeScript, no React) and the Evaluation screen
   - `text.ts` keyword rules, `evaluateStep.ts` per-step classification, `evaluateProcess.ts` summary and prioritization, `evaluation.test.ts` tests
+- `src/persistence/` — saves and restores the assessment in browser storage; Start new assessment and demo loading
 - `src/pages/` — Home, New Assessment, Questionnaire
 
 ## Evaluation engine

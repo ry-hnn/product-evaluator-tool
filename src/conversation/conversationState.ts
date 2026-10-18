@@ -25,6 +25,8 @@ export type ConversationAction =
   | { type: 'edit'; id: QuestionId }
   /** Replace every answer at once, e.g. with demonstration data. */
   | { type: 'load'; answers: Record<QuestionId, Answer> }
+  /** Clear everything for a new assessment. */
+  | { type: 'reset' }
 
 export const EMPTY_ANSWER: Answer = { text: '', choices: [] }
 
@@ -94,6 +96,9 @@ export function conversationReducer(state: ConversationState, action: Conversati
       if (index === -1) return state
       return { ...leaveCurrent(state), status: 'in_progress', currentIndex: index }
     }
+
+    case 'reset':
+      return createInitialState()
 
     case 'load': {
       const completed = QUESTIONS.filter((q) => isAnswerValid(q, action.answers[q.id])).map((q) => q.id)
