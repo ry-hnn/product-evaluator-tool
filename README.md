@@ -22,7 +22,7 @@ npm run build    # type-check and production build
 - `src/components/` — shell (AppShell, AppHeader, Sidebar, FlowFooter) and primitives (Panel, Button, Card, Badge, Field, TextArea, ChoiceGroup, Toggle, EmptyState, …)
 - `src/project/` — project setup state (name, process type, business goal)
 - `src/conversation/` — guided questionnaire: question config, reducer, UI
-- `src/processMap/` — process map: sample steps, reducer, step cards, step details editor
+- `src/processMap/` — process map: sample steps, reducer, step cards, step details editor, and `draftFromDescription.ts` (drafts steps from the Q2 answer)
 - `src/evaluation/` — evaluation engine (pure TypeScript, no React) and the Evaluation screen
   - `text.ts` keyword rules, `evaluateStep.ts` per-step classification, `evaluateProcess.ts` summary and prioritization, `evaluation.test.ts` tests
 - `src/persistence/` — saves and restores the assessment in browser storage; Start new assessment and demo loading

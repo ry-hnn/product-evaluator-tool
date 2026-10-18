@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { SAMPLE_ANSWERS } from '../conversation/sampleAnswers'
+import { evaluateProcess } from '../evaluation/evaluateProcess'
+import { MAX_DRAFT_STEPS, draftStepsFromDescription } from './draftFromDescription'
+
+let n = 0
+const draft = (text: string) => draftStepsFromDescription(text, () => `id-${n++}`)
+const names = (text: string) => draft(text).map((s) => s.name)
+
+describe('drafting process steps from the Q2 answer', () => {
+  it('splits sentences and comma-separated actions into steps', () => {
+    expect(names(SAMPLE_ANSWERS.process.text)).toEqual([
+      'Email the support inbox',
+      'Read it',
+      'Work out what kind of request it is',
+      'Look up the customer and their order',
+      'Write a reply',
+      'Log the conversation in the CRM',
+    ])
+  })
+
+  it('splits on a new person acting and on "then"', () => {
+    const steps = draft(
+      'Invoices arrive by email in the AP inbox. Someone copies the details into QuickBooks, matches each invoice to the purchase order in the ERP, the finance manager approves payment, and then payment is scheduled.',
+    )
+    expect(steps.map((s) => s.name)).toEqual([
+      'Invoices arrive by email in the AP inbox',
+      'Copy the details into QuickBooks',
+      'Match each invoice to the purchase order',
+      'Approve payment',
+      'Payment is scheduled',
+    ])
+    expect(steps[3].responsible).toBe('Finance manager')
+  })
+
+  it('starts a new step when someone new acts after a comma', () => {
+    expect(
+      names(
+        'Invoices arrive by email, someone enters them into the accounting system, matches them to purchase orders, the finance manager approves payment, then payment is scheduled.',
+      ),
+    ).toEqual([
+      'Invoices arrive by email',
+      'Enter them into the accounting system',
+      'Match them to purchase orders',
+      'Approve payment',
+      'Payment is scheduled',
+    ])
+  })
+
+  it('handles numbered and bulleted lists', () => {
+    expect(names('1. Receive the order\n2) Check stock levels\n- Pack and ship the order\n• Send tracking details')).toEqual([
+      'Receive the order',
+      'Check stock levels',
+      'Pack and ship the order',
+      'Send tracking details',
+    ])
+  })
+
+  it('splits on semicolons and sequence words, but not inside a list of things', () => {
+    expect(
+      names('We collect purchase orders, invoices, and receipts, then the accountant reviews them; finally the owner signs off on the totals.'),
+    ).toEqual(['Collect purchase orders, invoices, and receipts', 'Review them', 'Sign off on the totals'])
+  })
+
+  it('fills Responsible only when the answer names someone', () => {
+    const steps = draft('Someone checks the form. The office manager approves it. HR creates their accounts.')
+    expect(steps.map((s) => s.responsible)).toEqual(['', 'Office manager', 'HR'])
+  })
+
+  it('keeps the original wording as the description and never invents inputs or outputs', () => {
+    const steps = draft('The accountant reconciles the bank statement against the ledger.')
+    expect(steps[0].description).toBe('The accountant reconciles the bank statement against the ledger.')
+    expect(steps.every((s) => s.inputs === '' && s.outputs === '')).toBe(true)
+  })
+
+  it('shortens long step names but keeps the full description', () => {
+    const [step] = draft('Someone carefully reviews every single line of the very long supplier contract for unusual payment terms.')
+    expect(step.name.split(' ').length).toBeLessThanOrEqual(8)
+    expect(step.description).toMatch(/unusual payment terms\.$/)
+  })
+
+  it('returns no steps for an empty or too-short answer', () => {
+    expect(draft('')).toEqual([])
+    expect(draft('   ')).toEqual([])
+    expect(draft('Emails.')).toEqual([])
+  })
+
+  it(`stops at ${MAX_DRAFT_STEPS} steps`, () => {
+    const long = Array.from({ length: 20 }, (_, i) => `Someone checks item ${i + 1}.`).join(' ')
+    expect(draft(long)).toHaveLength(MAX_DRAFT_STEPS)
+  })
+
+  it('gives every step a unique id and is deterministic apart from ids', () => {
+    const a = draftStepsFromDescription(SAMPLE_ANSWERS.process.text)
+    const b = draftStepsFromDescription(SAMPLE_ANSWERS.process.text)
+    expect(new Set([...a, ...b].map((s) => s.id)).size).toBe(a.length * 2)
+    expect(a.map(({ id: _, ...rest }) => rest)).toEqual(b.map(({ id: _, ...rest }) => rest))
+  })
+
+  it('produces steps the evaluation treats as needing detail, not as finished', () => {
+    const steps = draft(SAMPLE_ANSWERS.process.text)
+    const result = evaluateProcess({ businessGoal: '', answers: SAMPLE_ANSWERS, steps })
+    // Inputs and outputs are blank on purpose, so each step asks for them rather than being guessed
+    expect(result.findings.every((f) => f.missingInfo.some((m) => /inputs/.test(m)))).toBe(true)
+    expect(result.counts.investigate).toBe(steps.length)
+  })
+})

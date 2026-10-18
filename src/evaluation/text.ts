@@ -47,7 +47,8 @@ const NOT_KEYWORDS = new Set([
 ])
 
 const SYSTEM_ACTOR = /\b(system|software|crm|erp|tool|platform|automation|bot|inbox|app|database|portal)\b/i
-const HUMAN_ACTOR = /\b(team|manager|staff|agent|customer|owner|person|rep|department|lead|operations|admin|accountant|clerk|supervisor)\b/i
+const HUMAN_ACTOR =
+  /\b(team|manager|staff|agent|customer|owner|person|rep|department|lead|operations|admin|accountant|clerk|supervisor|hr|hire|employee|technician|receptionist|assistant|coordinator|director|officer|specialist|analyst|driver|nurse|doctor|partner)\b/i
 
 /** Words too generic to count as evidence that an answer refers to a specific step. */
 const GENERIC = new Set([
