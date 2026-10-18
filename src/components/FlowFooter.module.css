@@ -103,10 +103,6 @@
   color: var(--color-text-disabled);
 }
 
-.spacer {
-  width: 1px;
-}
-
 @media (max-width: 1100px) {
   .step { width: 92px; }
 }

@@ -67,6 +67,7 @@
 
 @media (max-width: 640px) {
   .header { padding: var(--space-3) var(--space-4); flex-wrap: wrap; }
+  .actions { flex-shrink: 1; flex-wrap: wrap; width: 100%; }
   .title { font-size: 1rem; }
   .body { padding: var(--space-4); }
 }

@@ -11,6 +11,7 @@ import { ProcessMapPage } from './processMap/ProcessMapPage'
 import { ProcessMapProvider } from './processMap/ProcessMapContext'
 import { ProjectProvider } from './project/ProjectContext'
 import { QuestionnairePage } from './pages/QuestionnairePage'
+import { ReportPage } from './report/ReportPage'
 
 export function App() {
   // Restore the last saved assessment once, before the stores are created
@@ -31,6 +32,8 @@ export function App() {
                 <Route path="/evaluation" element={<EvaluationPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
+              {/* Outside the app frame so printing shows only the report */}
+              <Route path="/report" element={<ReportPage />} />
             </Routes>
           </AssessmentProvider>
         </ProcessMapProvider>

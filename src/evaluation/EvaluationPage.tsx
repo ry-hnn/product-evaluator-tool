@@ -1,19 +1,17 @@
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, BarChart3, Flag, MessagesSquare, Network } from 'lucide-react'
+import { AlertTriangle, BarChart3, FileDown, Flag, MessagesSquare, Network } from 'lucide-react'
 import { Button } from '../components/Button'
 import { EmptyState } from '../components/EmptyState'
 import { Panel } from '../components/Panel'
 import { useConversation } from '../conversation/ConversationContext'
-import { submittedAnswers } from '../conversation/conversationState'
 import type { QuestionId } from '../conversation/questions'
 import { useAssessment } from '../persistence/AssessmentContext'
 import { useProcessMap } from '../processMap/ProcessMapContext'
 import { isSampleMap } from '../processMap/processMapState'
-import { useProject } from '../project/ProjectContext'
 import { CATEGORY, CONFIDENCE_LABEL } from './categories'
-import { RECOMMENDATION_ORDER, evaluateProcess } from './evaluateProcess'
+import { RECOMMENDATION_ORDER } from './evaluateProcess'
 import type { NextAction, Opportunity, ProcessAssessment, StepFinding } from './types'
+import { useAssessmentResult } from './useAssessmentResult'
 import styles from './EvaluationPage.module.css'
 
 const RISK_LABEL = {
@@ -39,7 +37,6 @@ const FLAG_LABEL = {
 
 export function EvaluationPage() {
   const navigate = useNavigate()
-  const { project } = useProject()
   const { state: conversation, dispatch: conversationDispatch } = useConversation()
   const { state: map, dispatch: mapDispatch } = useProcessMap()
   const { loadDemo } = useAssessment()
@@ -47,15 +44,7 @@ export function EvaluationPage() {
   const canLoadDemo = conversation.completed.length === 0 && (map.steps.length === 0 || isSampleMap(map.steps))
 
   // Recomputed from current answers and map, so every edit is reflected immediately
-  const assessment = useMemo(
-    () =>
-      evaluateProcess({
-        businessGoal: project.businessGoal,
-        answers: submittedAnswers(conversation),
-        steps: map.steps,
-      }),
-    [project.businessGoal, conversation, map.steps],
-  )
+  const assessment = useAssessmentResult()
 
   const editQuestion = (id: QuestionId) => {
     conversationDispatch({ type: 'edit', id })
@@ -79,6 +68,9 @@ export function EvaluationPage() {
             </Button>
             <Button variant="secondary" iconLeft={<Network size={16} />} onClick={() => navigate('/process-map')}>
               Edit process map
+            </Button>
+            <Button iconLeft={<FileDown size={16} />} onClick={() => navigate('/report')} disabled={assessment.status === 'empty'}>
+              Export report
             </Button>
           </div>
         }

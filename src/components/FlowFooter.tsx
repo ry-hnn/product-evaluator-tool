@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useConversation } from '../conversation/ConversationContext'
 import { FLOW_STEPS, HOME, flowIndexFor } from '../navigation'
@@ -52,7 +52,11 @@ export function FlowFooter() {
           <span className={styles.short}>Continue</span>
         </Button>
       ) : (
-        <span className={styles.spacer} />
+        // Last step: the report is what comes next
+        <Button size="lg" iconLeft={<FileDown size={18} />} onClick={() => navigate('/report')}>
+          <span className={styles.long}>Export report</span>
+          <span className={styles.short}>Report</span>
+        </Button>
       )}
     </footer>
   )

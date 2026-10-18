@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { APP_NAME } from '../brand'
 import { FLOW_STEPS, flowIndexFor } from '../navigation'
 import { useAssessment } from '../persistence/AssessmentContext'
 import { useProject } from '../project/ProjectContext'
@@ -35,7 +36,7 @@ export function AppHeader({ navOpen, onOpenNav }: AppHeaderProps) {
       <div className={styles.brand}>
         <BrandMark />
         <div>
-          <p className={styles.title}>AI Product Evaluator</p>
+          <p className={styles.title}>{APP_NAME}</p>
           <p className={styles.tagline}>
             Map <span aria-hidden="true">&gt;</span> Evaluate <span aria-hidden="true">&gt;</span> Improve
           </p>
