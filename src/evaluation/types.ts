@@ -20,7 +20,10 @@ export interface EvaluationInput {
 export interface StepSignals {
   routine: string[]
   interpretive: string[]
+  /** Decisions or authorizations made in this step. */
   judgment: string[]
+  /** Sensitive subjects (refunds, contracts, clinical…) that need a person's approval before execution. */
+  sensitive: string[]
   /** Actions with outside consequences: sending, refunding, deleting, paying… */
   consequential: string[]
   /** Changes to records of truth: update, record, log… */

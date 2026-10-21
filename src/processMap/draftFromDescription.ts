@@ -10,7 +10,7 @@ import { actorType } from '../evaluation/text'
 import type { ProcessStep, StepIcon } from './processMapState'
 
 export const MAX_DRAFT_STEPS = 12
-const MAX_NAME_WORDS = 8
+const MAX_NAME_WORDS = 10
 
 /** Phrases that mark the next step in a sequence. */
 const SEQUENCE_BREAK =
@@ -19,6 +19,17 @@ const SEQUENCE_BREAK =
 /** Words that only connect steps and shouldn't start a step name. */
 const LEADING_FILLER =
   /^(?:(?:first(?:ly)?|then|next|after that|afterwards|finally|lastly|and|so|also|once (?:that'?s|this is|it'?s) done)[,\s]+)+/i
+
+/** "When the parcel arrives, …", "Two days before, …": context for the next action, not a step of its own. */
+const LEAD_IN = /^(?:when|whenever|once|if|after|before|as soon as|while|until|at closing|at the end of|every|each|on day|on the first day|the next day|later|first thing|in the morning|at night|two|three|a few)\b/i
+
+/** Time phrases at the start of a clause without a comma: "Each morning the owner compares…". */
+const LEADING_TIME =
+  /^(?:on day one|on the first day|each (?:morning|day|week|month|evening|night|quarter|year)|every (?:morning|day|week|month|evening|night|quarter|year)|at closing|at the end of (?:the )?(?:day|week|month|year)|the next day|first thing(?: in the morning)?)\s*,?\s+/i
+
+/** "must approve", "needs to check": the action starts after these. */
+const MODALS = new Set(['must', 'should', 'will', 'can', 'may', 'might'])
+const MODAL_TO = new Set(['needs', 'need', 'has', 'have'])
 
 /** Subjects that don't identify who does the work. */
 const GENERIC_SUBJECT = /^(?:someone|somebody|we|i|they|he|she|you|a person|one of us|the team|our team|staff)\s+/i
@@ -31,6 +42,8 @@ const COMMON_VERBS = new Set([
   'route', 'forward', 'copy', 'upload', 'download', 'print', 'scan', 'collect', 'gather', 'close', 'submit',
   'escalate', 'decide', 'contact', 'follow', 'track', 'test', 'inspect', 'deliver', 'install', 'enter', 'add',
   'move', 'save', 'store', 'archive', 'invoice', 'quote', 'hire', 'train', 'onboard', 'get', 'pull', 'put', 'set',
+  'request', 'report', 'fill', 'count', 'place', 'review', 'pick', 'choose', 'build', 'inspect', 'qualify', 'assess',
+  'figure', 'work', 'walk', 'fix', 'decide', 'reject', 'accept', 'remove', 'create',
 ])
 
 /** Words that follow a verb ("writes a reply", "looks up"), used to tell "matches each invoice" from a noun list. */
@@ -39,7 +52,10 @@ const AFTER_VERB = new Set([
   'down', 'over', 'through', 'their', 'our', 'its', 'his', 'her', 'any', 'some', 'whether', 'what', 'how', 'if',
 ])
 
-const TRAILING_WORDS = new Set(['and', 'or', 'the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'with', 'by', 'from', 'into', 'at'])
+const TRAILING_WORDS = new Set([
+  'and', 'or', 'the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'with', 'by', 'from', 'into', 'at', 'their', 'our',
+  'its', "it's", 'his', 'her', 'your', 'which', 'that', 'whether', 'how', 'what', 'why', 'who', 'where', 'when',
+])
 
 function words(text: string) {
   return text.split(/\s+/).filter(Boolean)
@@ -49,7 +65,7 @@ function words(text: string) {
 function startsWithVerb(chunk: string): boolean {
   const [first = '', second = ''] = words(chunk.toLowerCase())
   if (!second) return false // single words are list items ("invoices, receipts")
-  if (COMMON_VERBS.has(first) || COMMON_VERBS.has(toBaseVerb(first))) return true
+  if (COMMON_VERBS.has(first) || COMMON_VERBS.has(toBaseVerb(first))) return !['or', 'and', 'nor'].includes(second)
   const thirdPerson = first.length > 3 && first.endsWith('s') && !first.endsWith('ss')
   return thirdPerson && AFTER_VERB.has(second)
 }
@@ -66,15 +82,29 @@ function toBaseVerb(word: string): string {
 const capitalize = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
 /** Break the answer into action clauses, keeping each clause's sentence position. */
-function clauses(answer: string): { text: string; continuation: boolean }[] {
-  const out: { text: string; continuation: boolean }[] = []
+interface Clause {
+  text: string
+  /** Shares the subject of the previous clause ("…, matches each invoice"). */
+  continuation: boolean
+  /** Lead-in that sets the scene ("When the parcel arrives"), kept in the description. */
+  context: string
+}
+
+function clauses(answer: string): Clause[] {
+  const out: Clause[] = []
   const lines = answer
     .split(/\n+/)
     .map((l) => l.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '').trim())
     .filter(Boolean)
   for (const line of lines) {
-    for (const sentence of line.split(/(?<=[.!?])\s+/)) {
-      for (const segment of sentence.replace(/[.!?]+$/, '').split(SEQUENCE_BREAK)) {
+    for (const rawSentence of line.split(/(?<=[.!?])\s+/)) {
+      // "HR then checks…": here "then" is part of the clause, not a break between steps
+      const sentence = rawSentence.replace(/^((?:the\s+)?[\w'-]+)\s+then\s+/i, '$1 ')
+      for (const rawSegment of sentence.replace(/[.!?]+$/, '').split(SEQUENCE_BREAK)) {
+        // "Each morning the owner…": keep the time phrase as context
+        const time = rawSegment.match(LEADING_TIME)?.[0] ?? ''
+        const segment = rawSegment.slice(time.length)
+        let context = time.replace(/[\s,]+$/, '')
         // Split comma lists only where the next part is a new action, not a list of nouns
         const parts = segment.split(/,\s*/)
         let current = parts[0]
@@ -83,8 +113,14 @@ function clauses(answer: string): { text: string; continuation: boolean }[] {
           const candidate = part.replace(/^and\s+/i, '')
           // A new action ("matches each invoice") or a new person acting ("the finance manager approves")
           const newSubject = namedActor(candidate) !== null || GENERIC_SUBJECT.test(candidate)
-          if (newSubject || startsWithVerb(candidate)) {
-            out.push({ text: current, continuation })
+          if (LEAD_IN.test(current) && words(current).length <= 8) {
+            // "When the parcel arrives, the warehouse inspects…": the lead-in describes when, not a step
+            context = context ? `${context}, ${current}` : current
+            current = candidate
+            continuation = !newSubject && startsWithVerb(candidate)
+          } else if (newSubject || startsWithVerb(candidate)) {
+            out.push({ text: current, continuation, context })
+            context = ''
             current = candidate
             // A continuation shares the previous subject; a new subject ("someone…", "the manager…") starts its own clause
             continuation = !newSubject
@@ -92,7 +128,7 @@ function clauses(answer: string): { text: string; continuation: boolean }[] {
             current += `, ${part}`
           }
         }
-        out.push({ text: current, continuation })
+        out.push({ text: current, continuation, context })
       }
     }
   }
@@ -104,12 +140,18 @@ function namedActor(clause: string): { subject: string; verbIndex: number } | nu
   const w = words(clause)
   for (let i = 1; i <= 3 && i < w.length; i++) {
     const verb = w[i].toLowerCase()
-    if (!(verb.endsWith('s') && !verb.endsWith('ss') && verb.length > 2)) continue
+    const thirdPerson = verb.endsWith('s') && !verb.endsWith('ss') && verb.length > 2 && !MODAL_TO.has(verb)
+    const modal = MODALS.has(verb) ? 1 : MODAL_TO.has(verb) && w[i + 1]?.toLowerCase() === 'to' ? 2 : 0
+    // "Patients call…", "Employees request…": plural subject with a base-form verb
+    const baseVerb = COMMON_VERBS.has(verb) && /s$/i.test(w[i - 1])
+    if (!thirdPerson && !modal && !baseVerb) continue
     const subject = w
       .slice(0, i)
       .join(' ')
       .replace(/^(the|a|an|our|their)\s+/i, '')
-    if (subject && actorType(subject) !== 'unknown') return { subject, verbIndex: i }
+    // "IT reviews…" (the team, not the pronoun "it")
+    const isActor = subject === 'IT' || actorType(subject.replace(/'s$/, '')) !== 'unknown'
+    if (subject && isActor) return { subject, verbIndex: i + modal }
   }
   return null
 }
@@ -128,6 +170,10 @@ function splitSubject(clause: string, continuation: boolean): { responsible: str
 function nameFrom(action: string, verbFirst: boolean): string {
   const w = words(action)
   if (verbFirst && w.length) w[0] = toBaseVerb(w[0])
+  // "…and pays the invoice" → "…and pay the invoice"
+  for (let i = 1; i < w.length; i++) {
+    if (w[i - 1].toLowerCase() === 'and' && /s$/i.test(w[i]) && COMMON_VERBS.has(toBaseVerb(w[i]))) w[i] = toBaseVerb(w[i])
+  }
   let name = w.slice(0, MAX_NAME_WORDS)
   while (name.length > 2 && TRAILING_WORDS.has(name[name.length - 1].toLowerCase())) name = name.slice(0, -1)
   return capitalize(name.join(' ').replace(/[,:;]+$/, ''))
@@ -146,12 +192,12 @@ function iconFor(text: string): StepIcon {
 export function draftStepsFromDescription(answer: string, makeId: () => string = () => `step-${crypto.randomUUID()}`): ProcessStep[] {
   return clauses(answer)
     .slice(0, MAX_DRAFT_STEPS)
-    .map(({ text, continuation }) => {
+    .map(({ text, continuation, context }) => {
       const { responsible, action, verbFirst } = splitSubject(text, continuation)
       return {
         id: makeId(),
         name: nameFrom(action, verbFirst),
-        description: `${capitalize(text)}.`,
+        description: context ? `${capitalize(context)}, ${text}.` : `${capitalize(text)}.`,
         responsible,
         inputs: '',
         outputs: '',

@@ -2,14 +2,19 @@ import type { Answer } from '../conversation/conversationState'
 import { firstLine, type ProcessStep } from '../processMap/processMapState'
 import {
   CONSEQUENTIAL,
+  DECISION,
+  INTERPERSONAL,
   INTERPRETIVE,
-  JUDGMENT,
+  LEADING_ACTION_VERBS,
+  MONEY_MOVEMENT,
   RECORD_CHANGE,
   ROUTINE,
+  SENSITIVE,
   STRONG_FRICTION_LINK,
   actorType,
   findKeywords,
   hasUncertainty,
+  normalize,
   quoteList,
   sharedTerms,
 } from './text'
@@ -53,21 +58,56 @@ interface Classification {
   doubts: string[]
 }
 
-/** Category suggested by one piece of text, strongest first: judgment > interpretation > routine. */
-function categoryOf(text: string): { category: Category; words: string[] } | null {
-  const judgment = findKeywords(text, JUDGMENT)
-  if (judgment.length) return { category: 'keep-human', words: judgment }
+/** Why a piece of text was put in a category; each basis has its own explanation. */
+type Basis = 'decision' | 'interpersonal' | 'sensitive-interpretation' | 'interpretation' | 'routine' | 'sensitive'
+
+interface TextCategory {
+  category: Category
+  words: string[]
+  basis: Basis
+}
+
+const words = (text: string) => normalize(text).split(' ').filter(Boolean)
+const wholeWords = (text: string, set: Set<string>) => words(text).filter((w) => set.has(w))
+
+/** Decisions made in this step. Past tense ("the approved payment") means it was decided elsewhere. */
+export function decisionWords(text: string): string[] {
+  return findKeywords(text, DECISION).filter((w) => !w.endsWith('ed') && w !== 'chosen')
+}
+
+/**
+ * Category suggested by one piece of text, strongest first:
+ * decision > person-to-person work > interpreting (sensitive → human) > routine action > sensitive subject alone.
+ */
+function categoryOf(text: string, isName: boolean): TextCategory | null {
+  const decision = decisionWords(text)
+  if (decision.length) return { category: 'keep-human', words: decision, basis: 'decision' }
+  const people = wholeWords(text, INTERPERSONAL)
+  if (people.length) return { category: 'keep-human', words: people, basis: 'interpersonal' }
+  const sensitive = findKeywords(text, SENSITIVE)
   const interpretive = findKeywords(text, INTERPRETIVE)
-  if (interpretive.length) return { category: 'ai-assist', words: interpretive }
-  const routine = findKeywords(text, ROUTINE)
-  if (routine.length) return { category: 'automate', words: routine }
+  if (interpretive.length) {
+    return sensitive.length
+      ? { category: 'keep-human', words: [...interpretive, ...sensitive], basis: 'sensitive-interpretation' }
+      : { category: 'ai-assist', words: interpretive, basis: 'interpretation' }
+  }
+  // Verbs that double as nouns ("order", "email") only count when they lead a step name
+  const first = words(text)[0] ?? ''
+  const leading = isName && (LEADING_ACTION_VERBS.has(first) || LEADING_ACTION_VERBS.has(first.replace(/e?s$/, ''))) ? [first] : []
+  const routine = [...leading, ...findKeywords(text, ROUTINE), ...findKeywords(text.replace(EXTERNAL_ACTOR, ' '), CONSEQUENTIAL)]
+  if (routine.length) return { category: 'automate', words: [...new Set(routine)], basis: 'routine' }
+  if (sensitive.length) return { category: 'keep-human', words: sensitive, basis: 'sensitive' }
   return null
 }
 
-const CATEGORY_REASON: Record<Category, (words: string) => string> = {
-  'keep-human': (w) => `The step involves a decision, authorization, or sensitive judgment (${w}).`,
-  'ai-assist': (w) => `The step involves reading, interpreting, or writing (${w}), which AI can help with.`,
-  automate: (w) => `The step is routine, rule-following work (${w}).`,
+const BASIS_REASON: Record<Basis, (words: string) => string> = {
+  decision: (w) => `The step involves a decision or authorization (${w}).`,
+  interpersonal: (w) => `The step is person-to-person work (${w}) that depends on relationship or presence.`,
+  'sensitive-interpretation': (w) =>
+    `The step means interpreting a sensitive matter (${w}). AI can summarize the information, but a person should decide.`,
+  interpretation: (w) => `The step involves reading, interpreting, or writing (${w}), which AI can help with.`,
+  routine: (w) => `The step is routine, rule-following work (${w}).`,
+  sensitive: (w) => `The step deals with a sensitive matter (${w}) without a clear routine action, so it should stay with a person.`,
 }
 
 function classify(step: ProcessStep, signals: StepSignals, missingCount: number): Classification {
@@ -86,20 +126,11 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
   }
 
   // The step name carries the core verb; the description is supporting detail
-  const fromName = categoryOf(step.name)
-  const fromDescription = categoryOf(step.description)
+  const fromName = categoryOf(step.name, true)
+  const fromDescription = categoryOf(step.description, false)
   const primary = fromName ?? fromDescription
 
   if (!primary) {
-    if (signals.consequential.length) {
-      return {
-        recommendation: 'investigate',
-        reasons: [
-          `The step carries out an action with outside consequences (${quoteList(signals.consequential)}), but it isn't clear how the decision to act is made.`,
-        ],
-        doubts,
-      }
-    }
     return {
       recommendation: 'investigate',
       reasons: ["The step's wording doesn't indicate whether it's routine, interpretive, or a judgment call."],
@@ -108,7 +139,7 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
   }
 
   let recommendation: Recommendation = primary.category
-  reasons.push(CATEGORY_REASON[primary.category](quoteList(primary.words)))
+  reasons.push(BASIS_REASON[primary.basis](quoteList(primary.words)))
 
   // A judgment mentioned only in the description (e.g. "with approval if needed") is an oversight point, not the task itself
   if (fromName && fromDescription && fromDescription.category !== fromName.category) {
@@ -126,14 +157,21 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
   }
 
   // The user's own answer about where judgment is needed. It can turn an interpretive step into a
-  // human decision, but a routine verb in the name ("Schedule the approved payment") means carrying
-  // out a decision made elsewhere, so there it only raises a question.
+  // human decision. A routine verb in the name ("Schedule the approved payment") usually means carrying
+  // out a decision made elsewhere, so there it only raises a question, unless the step's own
+  // description says the decision happens here ("accepts or rejects them").
   const judgmentRefs = signals.judgmentAnswerMatches
   const routineName = fromName?.category === 'automate'
+  const decidedHere = decisionWords(step.description)
   if (judgmentRefs.length >= 2 && recommendation === 'ai-assist') {
     recommendation = 'keep-human'
     reasons.push(
       `Your questionnaire answer about judgment points to this step (${quoteList(judgmentRefs)}), so it should stay human-led.`,
+    )
+  } else if (judgmentRefs.length >= 2 && recommendation === 'automate' && decidedHere.length) {
+    recommendation = 'keep-human'
+    reasons.push(
+      `The description says a decision is made in this step (${quoteList(decidedHere)}), and your answer about judgment points here (${quoteList(judgmentRefs)}), so it should stay human-led.`,
     )
   } else if (judgmentRefs.length && recommendation !== 'keep-human') {
     doubts.push(
@@ -156,10 +194,17 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
     reasons.push(`Your answer about friction only loosely touches this step ("${frictionLinks[0]}").`)
   }
 
-  if (signals.consequential.length && recommendation !== 'keep-human') {
-    reasons.push(
-      `It produces an action with outside consequences (${quoteList(signals.consequential)}): prepare automatically, but have a person approve before it goes out.`,
-    )
+  if (recommendation !== 'keep-human') {
+    const money = wholeWords(step.name + ' ' + step.description, MONEY_MOVEMENT)
+    if (signals.sensitive.length || money.length) {
+      reasons.push(
+        `It involves ${money.length ? 'moving money' : 'a sensitive matter'} (${quoteList([...money, ...signals.sensitive])}): it can be prepared automatically, but a person approves each one before it is executed.`,
+      )
+    } else if (signals.consequential.length) {
+      reasons.push(
+        `It produces an action with outside consequences (${quoteList(signals.consequential)}): prepare automatically, but have a person approve before it goes out.`,
+      )
+    }
   }
 
   return { recommendation, reasons, doubts }
@@ -209,7 +254,8 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
   const signals: StepSignals = {
     routine: findKeywords(ownText, ROUTINE),
     interpretive: findKeywords(ownText, INTERPRETIVE),
-    judgment: findKeywords(ownText, JUDGMENT),
+    judgment: decisionWords(ownText),
+    sensitive: findKeywords(ownText, SENSITIVE),
     consequential: findKeywords(actionText, CONSEQUENTIAL),
     recordChange: findKeywords(actionText, RECORD_CHANGE),
     frictionMatches: sharedTerms(context.friction, fullText),
@@ -259,6 +305,8 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
   const highRisk = context.risk === 'high'
   const consequential = signals.consequential.length > 0
   const changesRecords = signals.recordChange.length > 0
+  // Sensitive subjects and money movement always get a per-item human approval
+  const needsApproval = signals.sensitive.length > 0 || wholeWords(ownText, MONEY_MOVEMENT).length > 0
   const frictionNote =
     signals.frictionMatches.length >= STRONG_FRICTION_LINK ? ' It also addresses friction you described.' : ''
 
@@ -274,7 +322,9 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
         ? 'Automated record changes can spread errors quietly if inputs are wrong; it needs validation rules and an audit trail.'
         : 'If inputs arrive in an unexpected format, automation can fail or misroute items; it needs exception handling.'
       if (highRisk) risk += ' You rated mistakes in this process as high consequence.'
-      oversight = consequential
+      oversight = needsApproval
+        ? 'Automation prepares it, but a person approves each one before it is executed.'
+        : consequential
         ? 'Use approved templates or rules only, and route anything non-standard to a person before it goes out.'
         : highRisk
           ? 'Log every automated action, review exceptions, and spot-check results regularly.'
@@ -287,7 +337,7 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
       benefit = `AI can ${describeAssist(words)}, so people start from a prepared first pass instead of from scratch.${frictionNote}`
       risk = `AI can misread or misclassify, and it may be confidently wrong${consequential ? ', which matters most for anything that leaves the business' : ''}.`
       if (highRisk) risk += ' You rated mistakes in this process as high consequence.'
-      oversight = consequential
+      oversight = consequential || needsApproval
         ? 'A person reviews and approves every AI-prepared output before it is sent or acted on.'
         : 'A person reviews AI output, at least until its accuracy has been checked on real cases.'
       nextAction = `Collect a set of real past examples of "${name}" and test AI-prepared results against what your team actually did, with a person reviewing every output.`

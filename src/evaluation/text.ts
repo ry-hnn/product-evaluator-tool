@@ -14,21 +14,52 @@ export const ROUTINE = [
   'receiv', 'record', 'log', 'updat', 'enter', 'input', 'copy', 'copie', 'transfer', 'sync', 'file', 'filing',
   'archiv', 'export', 'import', 'forward', 'rout', 'notif', 'schedul', 'look', 'lookup', 'retriev', 'fetch',
   'collect', 'gather', 'track', 'upload', 'download', 'store', 'save', 'remind', 'confirm', 'populat', 'tag',
+  'request', 'creat', 'assign', 'captur', 'check', 'build', 'generat', 'calculat', 'compar', 'prepar', 'count',
+  'reconcil', 'invoic', 'distribut',
 ]
+
+/**
+ * Action verbs that are also common nouns ("order", "email", "book"). They count as routine work only
+ * when they start the step name, where they're almost always the action: "Order desk and badge".
+ */
+export const LEADING_ACTION_VERBS = new Set([
+  'order', 'request', 'email', 'call', 'text', 'message', 'book', 'contact', 'create', 'assign', 'send', 'issue',
+  'submit', 'ship', 'pay', 'place', 'set', 'schedule', 'publish', 'post', 'notify', 'invoice', 'process', 'run',
+])
 
 /** Work that needs reading, interpreting or writing: where AI assistance can help. */
 export const INTERPRETIVE = [
   'classif', 'categori', 'triag', 'review', 'read', 'interpret', 'summar', 'draft', 'identif', 'determin',
   'analy', 'extract', 'prioriti', 'respond', 'response', 'repl', 'writ', 'compos', 'understand', 'match',
-  'research', 'translat', 'answer', 'sort',
+  'research', 'translat', 'answer', 'sort', 'verif',
 ]
 
-/** Decisions, authorizations and sensitive matters that need an accountable person. */
-export const JUDGMENT = [
-  'approv', 'decid', 'decision', 'authori', 'sign', 'negotiat', 'escalat', 'exception', 'refund', 'credit',
-  'discount', 'pric', 'hire', 'hiring', 'fire', 'terminat', 'legal', 'complian', 'diagnos', 'judg', 'dispute',
-  'complaint', 'waive', 'override', 'sensitive', 'contract', 'disciplin',
+/**
+ * Decisions and authorizations made in this step: an accountable person should own them.
+ * Past-tense forms ("the approved payment") describe a decision made elsewhere and are ignored.
+ */
+export const DECISION = [
+  'approv', 'decid', 'decision', 'authori', 'sign', 'negotiat', 'escalat', 'terminat', 'diagnos', 'judg',
+  'waive', 'override', 'disciplin', 'qualif', 'assess', 'inspect', 'choos', 'select', 'pick', 'reject', 'dismiss',
 ]
+
+/**
+ * Sensitive subjects. On their own they don't make a step a decision ("Issue refund in Shopify" executes one
+ * made earlier), but they require a person to approve before anything is executed.
+ */
+export const SENSITIVE = [
+  'refund', 'credit', 'discount', 'pric', 'contract', 'legal', 'complian', 'dispute', 'complaint', 'sensitive',
+  'exception', 'clinical', 'medical', 'patient', 'salar', 'confidential', 'lawsuit', 'visa',
+]
+
+/** Person-to-person work that relies on relationship or presence. Matched as whole words. */
+export const INTERPERSONAL = new Set([
+  'coach', 'coaches', 'coaching', 'mentor', 'mentors', 'interview', 'interviews', 'welcome', 'welcomes', 'walk',
+  'walks', 'meet', 'meets', 'train', 'trains', 'counsel', 'counsels', 'comfort', 'comforts', 'reassure', 'reassures',
+])
+
+/** Money actually moving: always needs a person to approve each one. Matched as whole words. */
+export const MONEY_MOVEMENT = new Set(['pay', 'pays', 'paying', 'refund', 'refunds', 'refunding', 'charge', 'charges', 'charging'])
 
 /** Actions whose effects leave the building or are hard to undo. */
 export const CONSEQUENTIAL = [
@@ -43,12 +74,13 @@ export const RECORD_CHANGE = ['updat', 'record', 'log', 'enter', 'modif', 'chang
 const NOT_KEYWORDS = new Set([
   'signal', 'signals', 'significant', 'significantly', 'ready', 'logic', 'login', 'logins', 'enterprise',
   'responsible', 'responsibility', 'editor', 'edition', 'firewall', 'shipping', 'payroll',
-  'lookout', 'tagline', 'storefront',
+  'lookout', 'tagline', 'storefront', 'contractor', 'contractors', 'signature', 'signatures', 'exceptional',
+  'exceptionally', 'counter', 'counters', 'builder',
 ])
 
 const SYSTEM_ACTOR = /\b(system|software|crm|erp|tool|platform|automation|bot|inbox|app|database|portal)\b/i
 const HUMAN_ACTOR =
-  /\b(team|manager|staff|agent|customer|owner|person|rep|department|lead|operations|admin|accountant|clerk|supervisor|hr|hire|employee|technician|receptionist|assistant|coordinator|director|officer|specialist|analyst|driver|nurse|doctor|partner)\b/i
+  /\b(team|manager|staff|agent|customer|owner|person|rep|department|lead|operations|admin|accountant|clerk|supervisor|hr|hire|employee|technician|receptionist|assistant|coordinator|director|officer|specialist|analyst|driver|nurse|doctor|partner|dentist|chef|cook|bookkeeper|engineer|tenant|patient|candidate|contractor|client|member|volunteer|student|teacher|warehouse|bookkeeping)s?\b/i
 
 /** Words too generic to count as evidence that an answer refers to a specific step. */
 const GENERIC = new Set([
@@ -89,6 +121,7 @@ export function findKeywords(text: string, lexicon: string[]): string[] {
 
 function significantStems(text: string): Map<string, string> {
   const stems = new Map<string, string>()
+  for (const compound of text.toLowerCase().match(/\b[a-z]+(?:-[a-z]+)+\b/g) ?? []) stems.set(compound, compound)
   for (const word of normalize(text).split(' ')) {
     if (word.length < 4) continue
     const s = stem(word)

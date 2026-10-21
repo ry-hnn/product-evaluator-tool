@@ -13,7 +13,7 @@ describe('drafting process steps from the Q2 answer', () => {
       'Email the support inbox',
       'Read it',
       'Work out what kind of request it is',
-      'Look up the customer and their order',
+      'Look up the customer and their order in the CRM',
       'Write a reply',
       'Log the conversation in the CRM',
     ])
@@ -26,7 +26,7 @@ describe('drafting process steps from the Q2 answer', () => {
     expect(steps.map((s) => s.name)).toEqual([
       'Invoices arrive by email in the AP inbox',
       'Copy the details into QuickBooks',
-      'Match each invoice to the purchase order',
+      'Match each invoice to the purchase order in the ERP',
       'Approve payment',
       'Payment is scheduled',
     ])
@@ -45,6 +45,44 @@ describe('drafting process steps from the Q2 answer', () => {
       'Approve payment',
       'Payment is scheduled',
     ])
+  })
+
+  it('keeps lead-ins like "When…" or "Two days before" as context, not as steps', () => {
+    const steps = draft(
+      "When a candidate accepts the offer, HR sends the contract for signature. Two days before, we send a reminder text. Each morning the owner compares the counts to the par levels.",
+    )
+    expect(steps.map((s) => s.name)).toEqual([
+      'Send the contract for signature',
+      'Send a reminder text',
+      'Compare the counts to the par levels',
+    ])
+    expect(steps[0].description).toBe('When a candidate accepts the offer, HR sends the contract for signature.')
+    expect(steps[2].description).toBe('Each morning, the owner compares the counts to the par levels.')
+  })
+
+  it('finds who does the work in more ways of phrasing it', () => {
+    const steps = draft(
+      "The employee's manager must approve access to finance systems. Patients call or book online. IT reviews who still needs access. HR then checks the paperwork.",
+    )
+    expect(steps.map((s) => [s.name, s.responsible])).toEqual([
+      ['Approve access to finance systems', "Employee's manager"],
+      ['Call or book online', 'Patients'],
+      ['Review who still needs access', 'IT'],
+      ['Check the paperwork', 'HR'],
+    ])
+  })
+
+  it('uses the base verb after "and" and trims names that end mid-phrase', () => {
+    expect(names('The property manager checks the work was done and pays the invoice.')).toEqual([
+      'Check the work was done and pay the invoice',
+    ])
+    expect(names('The owner places orders with three suppliers by phone or on their websites.')[0]).toBe(
+      'Place orders with three suppliers by phone',
+    )
+  })
+
+  it('does not split a list of channels into steps', () => {
+    expect(names('Tenants report issues by phone, email or text.')).toEqual(['Report issues by phone, email or text'])
   })
 
   it('handles numbered and bulleted lists', () => {
@@ -75,7 +113,7 @@ describe('drafting process steps from the Q2 answer', () => {
 
   it('shortens long step names but keeps the full description', () => {
     const [step] = draft('Someone carefully reviews every single line of the very long supplier contract for unusual payment terms.')
-    expect(step.name.split(' ').length).toBeLessThanOrEqual(8)
+    expect(step.name.split(' ').length).toBeLessThanOrEqual(10)
     expect(step.description).toMatch(/unusual payment terms\.$/)
   })
 

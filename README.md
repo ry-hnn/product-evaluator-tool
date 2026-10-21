@@ -24,6 +24,7 @@ npm run build    # type-check and production build
 - `src/conversation/` — guided questionnaire: question config, reducer, UI
 - `src/processMap/` — process map: sample steps, reducer, step cards, step details editor, and `draftFromDescription.ts` (drafts steps from the Q2 answer)
 - `src/evaluation/` — evaluation engine (pure TypeScript, no React) and the Evaluation screen
+  - `calibration/` realistic scenarios (plus hold-outs) checked against a consultant's expected recommendations
   - `text.ts` keyword rules, `evaluateStep.ts` per-step classification, `evaluateProcess.ts` summary and prioritization, `evaluation.test.ts` tests
 - `src/persistence/` — saves and restores the assessment in browser storage; Start new assessment and demo loading
 - `src/report/` — client-facing assessment report (print / Save as PDF), with draft detection and file naming
