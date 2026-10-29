@@ -7,7 +7,7 @@
   margin-top: var(--space-5);
   max-width: 24ch;
   font: 400 2rem/2.625rem var(--font-display);
-  color: var(--color-paper);
+  color: var(--color-heading);
 }
 
 .lede {

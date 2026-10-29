@@ -1,5 +1,6 @@
 /*
- * Design tokens — dark "operations console" theme.
+ * Design tokens — "operations console" theme, dark by default.
+ * The light theme (bottom of this file) overrides colors only.
  * Navy grid canvas, cream frame lines, mint-green primary accent,
  * plus a small step palette (green / amber / cyan / purple) used to
  * tell process steps apart.
@@ -19,11 +20,13 @@
   /* Cream frame lines around major regions */
   --color-frame: #d9caa4;
   --color-frame-dim: rgba(217, 202, 164, 0.32);
+  /* Headings and labels drawn in the frame color */
+  --color-heading: #f1e9d4;
 
   /* Text */
   --color-text: #e8eef6;
-  --color-text-secondary: #b3c0d0;
-  --color-text-tertiary: #8596ab;
+  --color-text-secondary: #c6d1de;
+  --color-text-tertiary: #9cabbe;
   --color-text-disabled: #5a6b81;
 
   /* Primary accent — mint green */
@@ -35,7 +38,7 @@
   --color-on-accent: #06140e;
 
   /* Step palette */
-  --color-amber: #f4b23e;
+  --color-amber: #ff8a70; /* salmon; the token name is kept from the old gold */
   --color-cyan: #3cc4f2;
   --color-purple: #c38cfa;
   --color-coral: #f38a5e;
@@ -47,6 +50,8 @@
   --color-paper-border: #cbbd99;
   --color-paper-text: #1b2230;
   --color-paper-text-secondary: #4b5466;
+  /* Orange-red that stays readable on the cream paper in both themes */
+  --color-paper-accent: #c2410c;
 
   --color-focus-ring: rgba(63, 217, 154, 0.4);
   --color-overlay: rgba(3, 7, 13, 0.65);
@@ -54,6 +59,8 @@
   /* Typography */
   --font-sans: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-display: 'Tiny5', 'IBM Plex Mono', ui-monospace, monospace;
+  /* Proportional face for longer reading text (the evaluation), easier to read than mono at small sizes */
+  --font-reading: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
   --text-page-title: 400 1.5rem/2.125rem var(--font-display);
   --text-section-title: 600 1.0625rem/1.5rem var(--font-sans);
@@ -62,6 +69,8 @@
   --text-supporting: 400 0.8125rem/1.25rem var(--font-sans);
   --text-label: 500 0.8125rem/1.25rem var(--font-sans);
   --text-meta: 600 0.6875rem/1rem var(--font-sans);
+  --text-reading: 400 0.9375rem/1.55 var(--font-reading);
+  --text-reading-small: 400 0.875rem/1.5 var(--font-reading);
 
   --tracking-tight: -0.01em;
   --tracking-caps: 0.08em;
@@ -100,6 +109,47 @@
   --header-height: 92px;
   --content-max-width: 960px;
   --page-gutter: var(--space-5);
+}
+
+/* Light theme: set by the header toggle (data-theme on <html>) */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f3f0e8;
+  --color-grid: rgba(60, 80, 110, 0.06);
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8f6f1;
+  --color-surface-raised: #ece8de;
+  --color-border: #dcd5c5;
+  --color-border-strong: #bfb49b;
+
+  --color-frame: #3b3427;
+  --color-frame-dim: rgba(59, 52, 39, 0.3);
+  --color-heading: #1b2230;
+
+  --color-text: #141b26;
+  --color-text-secondary: #364253;
+  --color-text-tertiary: #556072;
+  --color-text-disabled: #8a93a1;
+
+  --color-accent: #0c8256;
+  --color-accent-hover: #0a7049;
+  --color-accent-active: #085e3d;
+  --color-accent-subtle: rgba(12, 130, 86, 0.09);
+  --color-accent-border: rgba(12, 130, 86, 0.45);
+  --color-on-accent: #ffffff;
+
+  --color-amber: #c2410c; /* orange-red */
+  --color-cyan: #0a6f9c;
+  --color-purple: #7340c4;
+  --color-coral: #b84a22;
+  --color-coral-hover: #a03f1c;
+
+  --color-focus-ring: rgba(12, 130, 86, 0.35);
+  --color-overlay: rgba(20, 25, 35, 0.4);
+
+  --shadow-sm: 0 2px 8px rgba(30, 30, 20, 0.12);
+  --shadow-drawer: 0 12px 40px rgba(30, 30, 20, 0.25);
 }
 
 @media (max-width: 640px) {

@@ -45,7 +45,7 @@ a {
 }
 
 ::selection {
-  background: rgba(63, 217, 154, 0.3);
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -57,9 +57,17 @@ a {
 
 .visually-hidden {
   position: absolute;
+  /* Pinned to the corner: left at its natural spot inside the scrolling content area, it
+     stretched the page and left blank space you could scroll to below the footer */
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { draftStepsFromDescription } from '../../processMap/draftFromDescription'
 import { evaluateProcess } from '../evaluateProcess'
-import { HOLDOUT_SCENARIOS, SCENARIOS, type CalibrationScenario } from './scenarios'
+import { CLIENT_SCENARIOS, HOLDOUT_SCENARIOS, SCENARIOS, type CalibrationScenario } from './scenarios'
 
 const evaluate = (s: CalibrationScenario) => evaluateProcess({ businessGoal: '', answers: s.answers, steps: s.steps })
 
 describe.each([
   ['calibration', SCENARIOS],
   ['hold-out', HOLDOUT_SCENARIOS],
+  ['real client', CLIENT_SCENARIOS],
 ])('%s scenarios match a consultant\'s recommendations', (_, set) => {
   it.each(set.map((s) => [s.name, s] as const))('%s', (_, scenario) => {
     const result = evaluate(scenario)
@@ -18,7 +19,7 @@ describe.each([
 })
 
 describe('calibration safety checks', () => {
-  const all = [...SCENARIOS, ...HOLDOUT_SCENARIOS]
+  const all = [...SCENARIOS, ...HOLDOUT_SCENARIOS, ...CLIENT_SCENARIOS]
 
   it('requires a person to approve every step that moves money or touches a sensitive matter', () => {
     for (const s of all) {
@@ -38,10 +39,10 @@ describe('calibration safety checks', () => {
     }
   })
 
-  it('drafts maps from Q2 without turning lead-in phrases into steps', () => {
+  it('drafts maps from Q2 without lead-in phrases in step names', () => {
     for (const s of all) {
       const names = draftStepsFromDescription(s.answers.process.text).map((d) => d.name)
-      expect(names.filter((n) => /^(when|once|if|two|at closing|each|every|on day)\\b/i.test(n)), s.name).toEqual([])
+      expect(names.filter((n) => /^(when|once|if|two|at closing|each|every|on day|sometimes|usually|have to)\\b/i.test(n)), s.name).toEqual([])
     }
   })
 })

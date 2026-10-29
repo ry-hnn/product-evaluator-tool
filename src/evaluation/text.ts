@@ -67,6 +67,15 @@ export const CONSEQUENTIAL = [
   'invoic', 'transfer',
 ]
 
+/** Details that arrive in a conversation rather than a form. Matched as whole words. */
+export const SPOKEN_CHANNEL = new Set([
+  'call', 'calls', 'called', 'calling', 'phone', 'phones', 'phoned', 'voicemail', 'voicemails', 'conversation',
+  'conversations',
+])
+
+/** Writing details down. Together with a spoken channel, this is intake that needs interpreting. */
+export const CAPTURE = ['writ', 'note', 'captur', 'jot', 'take down', 'takes down']
+
 /** Changes to the record of truth. */
 export const RECORD_CHANGE = ['updat', 'record', 'log', 'enter', 'modif', 'chang', 'edit', 'overwrit']
 

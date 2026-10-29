@@ -27,6 +27,21 @@ const LEAD_IN = /^(?:when|whenever|once|if|after|before|as soon as|while|until|a
 const LEADING_TIME =
   /^(?:on day one|on the first day|each (?:morning|day|week|month|evening|night|quarter|year)|every (?:morning|day|week|month|evening|night|quarter|year)|at closing|at the end of (?:the )?(?:day|week|month|year)|the next day|first thing(?: in the morning)?)\s*,?\s+/i
 
+/** "Customers usually call…", "Sometimes they text…": how often, not what happens. Dropped from step names only. */
+const FREQUENCY = /\b(?:usually|normally|typically|generally|often|always|sometimes|occasionally|mostly)\s+/gi
+
+/** "I have to remember to follow up": obligation, not the action. */
+const OBLIGATION = /^(?:(?:have|has|need|needs|got) to\s+)?(?:remember to\s+)?/i
+
+/** Where a second action may be joined on: "text me the details, and I get…". */
+const COMMA_JOIN = /,\s+(?:and|or|but)\s+/i
+
+/** "…when they need a repair": the condition is context, not part of the step's name. */
+const CONDITION = new Set(['when', 'whenever', 'if', 'because', 'since', 'unless', 'until'])
+
+/** When a long name has to be shortened, end it before one of these rather than mid-phrase. */
+const PHRASE_START = new Set(['in', 'on', 'at', 'into', 'from', 'using', 'via'])
+
 /** "must approve", "needs to check": the action starts after these. */
 const MODALS = new Set(['must', 'should', 'will', 'can', 'may', 'might'])
 const MODAL_TO = new Set(['needs', 'need', 'has', 'have'])
@@ -167,8 +182,19 @@ function splitSubject(clause: string, continuation: boolean): { responsible: str
   return { responsible: '', action: clause, verbFirst: false }
 }
 
+/** A second action after ", and" belongs in the description; a list ("orders, invoices, and receipts") stays. */
+function firstAction(action: string): string {
+  const join = action.match(COMMA_JOIN)
+  if (!join || join.index === undefined) return action
+  const rest = action.slice(join.index + join[0].length)
+  const newAction = GENERIC_SUBJECT.test(rest) || namedActor(rest) !== null || startsWithVerb(rest)
+  return newAction ? action.slice(0, join.index) : action
+}
+
 function nameFrom(action: string, verbFirst: boolean): string {
-  const w = words(action)
+  let w = words(firstAction(action.replace(OBLIGATION, '')))
+  const condition = w.findIndex((word, i) => i >= 2 && CONDITION.has(word.toLowerCase()))
+  if (condition !== -1) w = w.slice(0, condition)
   if (verbFirst && w.length) w[0] = toBaseVerb(w[0])
   // "…and pays the invoice" → "…and pay the invoice"
   for (let i = 1; i < w.length; i++) {
@@ -176,6 +202,15 @@ function nameFrom(action: string, verbFirst: boolean): string {
   }
   let name = w.slice(0, MAX_NAME_WORDS)
   while (name.length > 2 && TRAILING_WORDS.has(name[name.length - 1].toLowerCase())) name = name.slice(0, -1)
+  if (w.length > MAX_NAME_WORDS) {
+    // "…prepare an invoice in our accounting" → "…prepare an invoice"
+    for (let i = name.length - 1; i >= 4; i--) {
+      if (PHRASE_START.has(name[i].toLowerCase())) {
+        name = name.slice(0, i)
+        break
+      }
+    }
+  }
   return capitalize(name.join(' ').replace(/[,:;]+$/, ''))
 }
 
@@ -193,7 +228,7 @@ export function draftStepsFromDescription(answer: string, makeId: () => string =
   return clauses(answer)
     .slice(0, MAX_DRAFT_STEPS)
     .map(({ text, continuation, context }) => {
-      const { responsible, action, verbFirst } = splitSubject(text, continuation)
+      const { responsible, action, verbFirst } = splitSubject(text.replace(FREQUENCY, ''), continuation)
       return {
         id: makeId(),
         name: nameFrom(action, verbFirst),

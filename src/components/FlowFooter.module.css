@@ -79,7 +79,7 @@
 .number {
   margin-top: var(--space-1);
   font: 700 1.125rem/1.25rem var(--font-sans);
-  color: var(--color-paper);
+  color: var(--color-heading);
 }
 
 .current .number {
@@ -89,7 +89,7 @@
 .label {
   margin-top: 2px;
   font: 500 0.8125rem/1rem var(--font-sans);
-  color: var(--color-paper);
+  color: var(--color-heading);
   white-space: nowrap;
 }
 

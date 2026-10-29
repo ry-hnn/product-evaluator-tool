@@ -89,7 +89,7 @@
   border-radius: var(--radius-lg);
   background: transparent;
   font: 600 1rem/1 var(--font-sans);
-  color: var(--color-paper);
+  color: var(--color-heading);
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease),

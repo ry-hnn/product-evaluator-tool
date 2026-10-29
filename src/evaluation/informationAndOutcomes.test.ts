@@ -87,6 +87,26 @@ describe('Q6: information and systems', () => {
     expect(opportunity?.feasibility).toBe('low')
   })
 
+  it('recognizes the same information under a different name', () => {
+    // From a real client: the answer lists "what is wrong with the equipment" and "the technician's notes"
+    const result = evaluate(
+      [
+        step({ name: 'Log the request', inputs: 'Issue description', outputs: 'Job record' }),
+        step({ name: 'Prepare invoice', inputs: 'Work performed\nParts pricing', outputs: 'Invoice' }),
+        step({ name: 'Check the warranty', inputs: 'Warranty card', outputs: 'Warranty status' }),
+      ],
+      {
+        information: text(
+          "What is wrong with the equipment, the technician's notes, and our parts prices. Most of this is in emails or our accounting software.",
+        ),
+      },
+    )
+    expect(flagsOf(result, 0)).not.toContain('not-in-sources')
+    expect(flagsOf(result, 1)).not.toContain('not-in-sources')
+    // Information that genuinely isn't listed is still flagged
+    expect(flagsOf(result, 2)).toContain('not-in-sources')
+  })
+
   it('treats outputs of earlier steps as available inputs', () => {
     const result = evaluate(invoiceSteps, { information: text('Invoice emails and purchase orders from the ERP.') })
     // "Invoice PDF" is produced by step 1, so step 2 is not flagged for it

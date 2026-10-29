@@ -33,7 +33,7 @@
   font: 400 2rem/1.1 var(--font-display);
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: var(--color-paper);
+  color: var(--color-heading);
   white-space: nowrap;
 }
 
@@ -99,6 +99,23 @@
   white-space: nowrap;
 }
 
+.themeToggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: var(--space-2);
+  border: 1.5px solid var(--color-frame-dim);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-heading);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.themeToggle:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 @media (max-width: 1280px) {
   .motto { display: none; }
 }
@@ -109,6 +126,7 @@
 
 @media (max-width: 860px) {
   .project { display: none; }
+  .themeToggle { margin-left: auto; }
 }
 
 @media (max-width: 640px) {

@@ -29,6 +29,28 @@ const FRAGMENTATION =
 
 const MIN_SPECIFIC_TERMS = 2
 
+/**
+ * Different words people use for the same information, as word stems. An input called "Issue description"
+ * is covered by an answer that lists "what is wrong with the equipment".
+ */
+const SAME_INFORMATION = [
+  ['issue', 'problem', 'wrong', 'fault', 'symptom', 'broken'],
+  ['perform', 'note'],
+  ['address', 'location'],
+  ['pric', 'rate', 'cost'],
+  ['payment', 'paid'],
+]
+
+/** True when the item and the text both mention the same kind of information under any of its names. */
+function sameInformation(item: string, text: string): boolean {
+  const itemWords = normalize(item).split(' ')
+  const textWords = normalize(text).split(' ')
+  return SAME_INFORMATION.some((group) => {
+    const mentioned = (words: string[]) => words.some((w) => group.some((stem) => w.startsWith(stem)))
+    return mentioned(itemWords) && mentioned(textWords)
+  })
+}
+
 function namedSystems(answer: string): string[] {
   const found = new Map<string, string>()
   const sentences = answer.split(/[.!?\n]+/)
@@ -103,7 +125,9 @@ export function informationFlagsFor(
     for (const item of items) {
       const checkable = significantTerms(item.replace(/\(.*?\)/g, ''))
       if (!checkable.length) continue
-      const covered = sharedTerms(sources.text, item).length > 0 || sharedTerms(earlierOutputs, item).length > 0
+      const covered = [sources.text, earlierOutputs].some(
+        (text) => sharedTerms(text, item).length > 0 || sameInformation(item, text),
+      )
       if (!covered) {
         flags.push({
           kind: 'not-in-sources',

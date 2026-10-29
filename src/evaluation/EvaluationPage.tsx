@@ -184,10 +184,20 @@ function Assessment({ assessment, onEditStep }: { assessment: ProcessAssessment;
           </div>
         </dl>
 
-        <ul className={styles.categories} aria-label="Recommendations by category">
+        <h3 id="categories-heading" className={styles.categoriesTitle}>
+          Steps by recommendation
+        </h3>
+        <p className={styles.sectionNote}>
+          How many of the {assessment.stepCount} steps fall into each category. These are counts, not priorities; the
+          order to act in is under Prioritized next actions.
+        </p>
+        <ul className={styles.categories} aria-labelledby="categories-heading">
           {RECOMMENDATION_ORDER.map((r) => (
             <li key={r} className={`${styles.category} ${styles[CATEGORY[r].tone]}`}>
-              <span className={styles.categoryCount}>{counts[r]}</span>
+              <span className={styles.categoryCount}>
+                {counts[r]}
+                <span className={styles.categoryUnit}> {counts[r] === 1 ? 'step' : 'steps'}</span>
+              </span>
               <span className={styles.categoryLabel}>{CATEGORY[r].label}</span>
               <span className={styles.categoryDefinition}>{CATEGORY[r].definition}</span>
             </li>
@@ -416,7 +426,8 @@ function Methodology() {
           <li>
             <strong>Classification.</strong> Each step is read for task words, mainly in its name: decisions and
             authorizations (approve, decide, refund) mean Keep Human; reading and writing (classify, review, draft) mean
-            AI Assist; routine handling (record, look up, update) means Automate. A step with too little detail, or
+            AI Assist; routine handling (record, look up, update) means Automate. Writing down details from a phone
+            call is AI Assist, and a "review" inside routine work is treated as a person's check. A step with too little detail, or
             wording that fits none of these, is marked Investigate instead of guessed.
           </li>
           <li>

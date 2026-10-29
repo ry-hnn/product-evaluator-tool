@@ -199,3 +199,78 @@ export const HOLDOUT_SCENARIOS: CalibrationScenario[] = [
     expected: ['automate', 'ai-assist', 'keep-human', 'automate', 'keep-human'],
   },
 ]
+
+/**
+ * Real client cases, anonymized: no names or identifying details. Answers are the client's own words; steps are
+ * the map as the consultant recorded it after reviewing the draft (merging or renaming drafted steps), and
+ * `expected` is the consultant's recommendation for each step.
+ */
+export const CLIENT_SCENARIOS: CalibrationScenario[] = [
+  {
+    name: 'Residential HVAC service: request to invoice (client 1)',
+    answers: {
+      goal: text(
+        "We want to get service requests scheduled faster and stop spending so much time chasing paperwork after the job is done. Right now, we're busy enough that invoices sometimes don't go out until several days after the work is completed. I'd like to get everything organized so we can handle more jobs without hiring another office person.",
+      ),
+      process: text(
+        "Customers usually call us or email when they need a repair. I write down their information or leave the email in our inbox, then figure out which technician can take the job. The technician visits the customer and writes down what was done and any parts used. Sometimes they text me the details, and sometimes I get a paper work order at the end of the day. I use that information to prepare an invoice in our accounting software and email it to the customer. If payment doesn't come in, I have to remember to follow up.",
+      ),
+      friction: text(
+        "Scheduling and all the paperwork after the job. I sometimes have to call a technician to find out what they actually did because the notes are incomplete. I also spend time looking through emails and old records to find a customer's address or figure out whether they've paid. We probably lose a few hours a week just trying to keep everything straight.",
+      ),
+      judgment: text(
+        "I need to decide which jobs are emergencies, which technician is best for the work, and whether a repair needs an estimate or can be handled as a straightforward service call. Sometimes a technician recommends additional work, and I need to check the details before we charge the customer. I don't want a system automatically promising a customer a price or appointment that we can't honor.",
+      ),
+      risk: choice(
+        'High consequence',
+        "If we miss a service request or schedule the wrong technician, the customer gets frustrated and we might lose the job. If the technician's notes are wrong or missing, we can invoice the wrong amount or have to call the customer again. Late invoices mean we're waiting longer to get paid. We're a small business, so a few mistakes can take up a lot of our time.",
+      ),
+      information: text(
+        "We need the customer's name, phone number, service address, what is wrong with the equipment, how urgent it is, and when they're available. After the visit, we need the technician's notes, hours worked, parts used, and any extra work approved by the customer. For invoicing, we need our labor rates, parts pricing, and payment status. Most of this is in emails, texts, paper work orders, or our accounting software.",
+      ),
+      impact: outcomes('Save time', 'Reduce cost', 'Improve customer experience', 'Handle more volume', 'Reduce errors'),
+    },
+    steps: [
+      // Drafted as two steps ("Customers usually call us…" and "Write down their information…"); merged by the consultant
+      step(
+        'Receive service request',
+        'Customers call or email with a repair request. The owner writes down their information and looks up the customer history.',
+        'Manager',
+        'Customer call or email\nCustomer name and contact details\nService address\nIssue description',
+        'Job details recorded',
+      ),
+      step(
+        'Decide urgency and assign technician',
+        'Decide whether the job is urgent and find an available technician with the right skills.',
+        'Manager',
+        'Job details\nTechnician availability\nTechnician skills',
+        'Technician assigned\nAppointment arranged',
+      ),
+      // Drafted as "Visit the customer…" and "Sometimes they text me the details…"; merged by the consultant
+      step(
+        'Complete work order on site',
+        'The technician does the repair and records the work done, hours, parts used and any extra work the customer approved.',
+        'Technician',
+        'Job details',
+        'Work performed\nLabor hours\nParts used\nCustomer-approved additional work',
+      ),
+      step(
+        'Prepare invoice',
+        'Prepare the invoice in the accounting software from the work order, labor rates and parts pricing. The owner checks it before it goes out.',
+        'Manager',
+        'Work performed\nLabor hours\nParts used\nLabor rates\nParts pricing',
+        'Invoice ready to send',
+      ),
+      step(
+        'Send invoice and follow up on payment',
+        "Email the invoice to the customer and follow up if payment doesn't come in.",
+        'Manager',
+        'Invoice ready to send\nCustomer email\nPayment status',
+        'Invoice sent\nPayment received or follow-up sent',
+      ),
+    ],
+    // Consultant notes: step 1 = AI-assisted intake (chatbot or answering service) that hands off to a person and
+    // never promises a price or appointment; step 3 = a structured digital work order replaces texts and paper.
+    expected: ['ai-assist', 'keep-human', 'automate', 'automate', 'automate'],
+  },
+]

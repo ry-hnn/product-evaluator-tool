@@ -142,4 +142,23 @@ describe('drafting process steps from the Q2 answer', () => {
     expect(result.findings.every((f) => f.missingInfo.some((m) => /inputs/.test(m)))).toBe(true)
     expect(result.counts.investigate).toBe(steps.length)
   })
+
+  it('names steps cleanly from a real client answer', () => {
+    // Residential HVAC client: frequency words, a "when…" condition, a second action after ", and", and a long name
+    const steps = draft(
+      "Customers usually call us or email when they need a repair. I write down their information or leave the email in our inbox, then figure out which technician can take the job. The technician visits the customer and writes down what was done and any parts used. Sometimes they text me the details, and sometimes I get a paper work order at the end of the day. I use that information to prepare an invoice in our accounting software and email it to the customer. If payment doesn't come in, I have to remember to follow up.",
+    )
+    expect(steps.map((s) => s.name)).toEqual([
+      'Call us or email',
+      'Write down their information or leave the email',
+      'Figure out which technician can take the job',
+      'Visit the customer and write down what was done',
+      'Text me the details',
+      'Use that information to prepare an invoice',
+      'Follow up',
+    ])
+    expect(steps[0].responsible).toBe('Customers')
+    // The user's full sentence is kept as the description
+    expect(steps[4].description).toBe('Sometimes they text me the details, and sometimes I get a paper work order at the end of the day.')
+  })
 })

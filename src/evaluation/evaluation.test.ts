@@ -127,6 +127,34 @@ describe('step classification', () => {
     expect(finding.recommendation).toBe('investigate')
   })
 
+  it('treats "review" in a routine step as a person checking the work, not as work for AI', () => {
+    // From a real client map: "Prepare and Review invoice"
+    const [finding] = evaluate([
+      step({
+        name: 'Prepare and review invoice',
+        description: 'Prepare the invoice from the work order and check it before it goes out.',
+        inputs: 'Work order\nLabor rates',
+        outputs: 'Invoice',
+      }),
+    ]).findings
+    expect(finding.recommendation).toBe('automate')
+    expect(finding.oversight).toMatch(/person/)
+  })
+
+  it('recommends AI Assist for taking down details from a phone call', () => {
+    const [finding] = evaluate([
+      step({
+        name: 'Receive service request',
+        description: 'Customers call with a repair request and the office writes down their details.',
+        inputs: 'Customer call',
+        outputs: 'Job details recorded',
+      }),
+    ]).findings
+    expect(finding.recommendation).toBe('ai-assist')
+    expect(finding.oversight).toMatch(/never promises a price or appointment/)
+    expect(finding.nextAction).toMatch(/take down each caller's details/)
+  })
+
   it("ignores actions taken by someone else (\"a customer sends\")", () => {
     const [finding] = evaluate([
       step({ name: 'Receive Customer Email', description: 'A customer sends an email with a request or question.' }),

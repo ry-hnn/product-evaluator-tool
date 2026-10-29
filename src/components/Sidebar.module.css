@@ -86,7 +86,7 @@
   padding: var(--space-4);
   border: 1.5px solid var(--color-accent-border);
   border-radius: var(--radius-lg);
-  background: rgba(63, 217, 154, 0.04);
+  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
 }
 
 .infoCard dt {

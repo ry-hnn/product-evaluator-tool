@@ -282,10 +282,14 @@ function Summary({ assessment }: { assessment: ProcessAssessment }) {
         </div>
       </dl>
 
-      <ul className={styles.counts} aria-label="Recommendations by category">
+      <p className={styles.countsTitle}>Steps by recommendation</p>
+      <ul className={styles.counts} aria-label="Number of steps in each recommendation category">
         {RECOMMENDATION_ORDER.map((r) => (
           <li key={r} className={styles[CATEGORY[r].tone]}>
-            <span className={styles.count}>{counts[r]}</span>
+            <span className={styles.count}>
+              {counts[r]}
+              <span className={styles.countUnit}> {counts[r] === 1 ? 'step' : 'steps'}</span>
+            </span>
             <span className={styles.countLabel}>{CATEGORY[r].label}</span>
             <span className={styles.countNote}>{CATEGORY[r].definition}</span>
           </li>

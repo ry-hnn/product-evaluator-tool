@@ -1,6 +1,7 @@
 import type { Answer } from '../conversation/conversationState'
 import { firstLine, type ProcessStep } from '../processMap/processMapState'
 import {
+  CAPTURE,
   CONSEQUENTIAL,
   DECISION,
   INTERPERSONAL,
@@ -10,6 +11,7 @@ import {
   RECORD_CHANGE,
   ROUTINE,
   SENSITIVE,
+  SPOKEN_CHANNEL,
   STRONG_FRICTION_LINK,
   actorType,
   findKeywords,
@@ -56,6 +58,8 @@ interface Classification {
   reasons: string[]
   /** Evidence that weakens the recommendation (not missing fields, which are tracked separately). */
   doubts: string[]
+  /** Details arrive in a conversation and are written down: AI-assisted intake. */
+  intake: boolean
 }
 
 /** Why a piece of text was put in a category; each basis has its own explanation. */
@@ -86,7 +90,9 @@ function categoryOf(text: string, isName: boolean): TextCategory | null {
   if (people.length) return { category: 'keep-human', words: people, basis: 'interpersonal' }
   const sensitive = findKeywords(text, SENSITIVE)
   const interpretive = findKeywords(text, INTERPRETIVE)
-  if (interpretive.length) {
+  // "Prepare and review invoice": the review is a person checking routine work, not work for AI
+  const reviewOnly = interpretive.every((w) => /^(review|verif)/.test(w)) && findKeywords(text, ROUTINE).length > 0
+  if (interpretive.length && !reviewOnly) {
     return sensitive.length
       ? { category: 'keep-human', words: [...interpretive, ...sensitive], basis: 'sensitive-interpretation' }
       : { category: 'ai-assist', words: interpretive, basis: 'interpretation' }
@@ -100,12 +106,13 @@ function categoryOf(text: string, isName: boolean): TextCategory | null {
   return null
 }
 
-const BASIS_REASON: Record<Basis, (words: string) => string> = {
+const BASIS_REASON: Record<Basis, (words: string, list: string[]) => string> = {
   decision: (w) => `The step involves a decision or authorization (${w}).`,
   interpersonal: (w) => `The step is person-to-person work (${w}) that depends on relationship or presence.`,
   'sensitive-interpretation': (w) =>
     `The step means interpreting a sensitive matter (${w}). AI can summarize the information, but a person should decide.`,
-  interpretation: (w) => `The step involves reading, interpreting, or writing (${w}), which AI can help with.`,
+  interpretation: (w, list) =>
+    `The step involves reading, interpreting, or writing (${w}), so AI could ${describeAssist(list)} for a person to check.`,
   routine: (w) => `The step is routine, rule-following work (${w}).`,
   sensitive: (w) => `The step deals with a sensitive matter (${w}) without a clear routine action, so it should stay with a person.`,
 }
@@ -115,13 +122,14 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
   const doubts: string[] = []
 
   if (PLACEHOLDER_NAME.test(step.name.trim())) {
-    return { recommendation: 'investigate', reasons: ['The step has no real name yet, so its purpose is unclear.'], doubts }
+    return { recommendation: 'investigate', reasons: ['The step has no real name yet, so its purpose is unclear.'], doubts, intake: false }
   }
   if (missingCount >= 2) {
     return {
       recommendation: 'investigate',
       reasons: ['Too little is recorded about this step (description, inputs, or outputs are missing) to judge it.'],
       doubts,
+      intake: false,
     }
   }
 
@@ -135,11 +143,12 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
       recommendation: 'investigate',
       reasons: ["The step's wording doesn't indicate whether it's routine, interpretive, or a judgment call."],
       doubts,
+      intake: false,
     }
   }
 
   let recommendation: Recommendation = primary.category
-  reasons.push(BASIS_REASON[primary.basis](quoteList(primary.words)))
+  reasons.push(BASIS_REASON[primary.basis](quoteList(primary.words), primary.words))
 
   // A judgment mentioned only in the description (e.g. "with approval if needed") is an oversight point, not the task itself
   if (fromName && fromDescription && fromDescription.category !== fromName.category) {
@@ -181,6 +190,19 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
     reasons.push(`This matches your answer about where judgment is needed (${quoteList(judgmentRefs)}).`)
   }
 
+  // Taking down what a caller says is interpretation, not rule-following: "Customers call…; I write down their information"
+  const ownText = `${step.name} ${step.description}`
+  const spoken = [...new Set(wholeWords(`${ownText} ${step.inputs}`, SPOKEN_CHANNEL))]
+  const captured = findKeywords(ownText, CAPTURE)
+  const intake = recommendation === 'automate' && spoken.length > 0 && captured.length > 0
+  if (intake) {
+    recommendation = 'ai-assist'
+    reasons[0] = `Details arrive in a conversation (${quoteList(spoken)}) and are written down by hand (${quoteList(captured)}). Turning what someone says into a complete record takes interpretation, which AI can do for a person to review.`
+    // The routine name and the writing in the description are both explained by intake, so they don't conflict
+    const mixed = doubts.findIndex((d) => d.startsWith('Mixed signals'))
+    if (mixed !== -1) doubts.splice(mixed, 1)
+  }
+
   if (signals.actor === 'system') {
     reasons.push(`It's already handled by a system ("${step.responsible}"), so the data already exists digitally; whether it can be accessed automatically still needs confirming.`)
   } else if (signals.actor === 'human' && recommendation !== 'keep-human') {
@@ -207,7 +229,7 @@ function classify(step: ProcessStep, signals: StepSignals, missingCount: number)
     }
   }
 
-  return { recommendation, reasons, doubts }
+  return { recommendation, reasons, doubts, intake }
 }
 
 function label(category: Category) {
@@ -272,7 +294,7 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
   if (!step.responsible.trim()) missingInfo.push('Who or what is responsible for this step.')
   if (hasUncertainty(step.inputs)) missingInfo.push('Whether the inputs are reliably available (some are marked as uncertain).')
 
-  const { recommendation, reasons, doubts } = classify(step, signals, missingFields)
+  const { recommendation, reasons, doubts, intake } = classify(step, signals, missingFields)
 
   const assessed = recommendation === 'automate' || recommendation === 'ai-assist'
   if (assessed && context.risk === 'unknown') {
@@ -333,14 +355,20 @@ export function evaluateStep(step: ProcessStep, index: number, context: StepCont
       break
 
     case 'ai-assist': {
-      const words = signals.interpretive.length ? signals.interpretive : signals.routine
-      benefit = `AI can ${describeAssist(words)}, so people start from a prepared first pass instead of from scratch.${frictionNote}`
+      const task = intake
+        ? "take down each caller's details as a draft record"
+        : describeAssist(signals.interpretive.length ? signals.interpretive : signals.routine)
+      benefit = intake
+        ? `AI can take down each caller's details (who they are, where, what's wrong and how urgent) as a draft record, so requests are captured completely even when no one is free to answer.${frictionNote}`
+        : `AI can ${task}, so people start from a prepared first pass instead of from scratch.${frictionNote}`
       risk = `AI can misread or misclassify, and it may be confidently wrong${consequential ? ', which matters most for anything that leaves the business' : ''}.`
       if (highRisk) risk += ' You rated mistakes in this process as high consequence.'
-      oversight = consequential || needsApproval
-        ? 'A person reviews and approves every AI-prepared output before it is sent or acted on.'
-        : 'A person reviews AI output, at least until its accuracy has been checked on real cases.'
-      nextAction = `Collect a set of real past examples of "${name}" and test AI-prepared results against what your team actually did, with a person reviewing every output.`
+      oversight = intake
+        ? 'A person reviews every captured request and is alerted to anything that looks urgent. Callers can ask for a person at any time, and the AI never promises a price or appointment.'
+        : consequential || needsApproval
+          ? 'A person reviews and approves every AI-prepared output before it is sent or acted on.'
+          : 'A person reviews AI output, at least until its accuracy has been checked on real cases.'
+      nextAction = `Collect a set of real past examples of "${name}" and test whether AI can ${task} as well as your team did, with a person reviewing every output.`
       break
     }
 

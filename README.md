@@ -29,6 +29,7 @@ npm run build    # type-check and production build
 - `src/persistence/` — saves and restores the assessment in browser storage; Start new assessment and demo loading
 - `src/report/` — client-facing assessment report (print / Save as PDF), with draft detection and file naming
 - `src/brand.ts` — product name, in one place
+- `src/theme.ts` — light / dark mode (header toggle, remembered on this device); light colors are in `tokens.css`
 - `src/pages/` — Home, New Assessment, Questionnaire
 
 ## Evaluation engine

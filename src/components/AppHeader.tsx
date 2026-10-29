@@ -1,9 +1,10 @@
-import { Menu } from 'lucide-react'
+import { Menu, Moon, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { APP_NAME } from '../brand'
 import { FLOW_STEPS, flowIndexFor } from '../navigation'
 import { useAssessment } from '../persistence/AssessmentContext'
 import { useProject } from '../project/ProjectContext'
+import { useTheme } from '../theme'
 import { BrandMark } from './BrandMark'
 import styles from './AppHeader.module.css'
 
@@ -19,6 +20,7 @@ export function AppHeader({ navOpen, onOpenNav }: AppHeaderProps) {
   const { pathname } = useLocation()
   const index = flowIndexFor(pathname)
   const { saveStatus, savedAt } = useAssessment()
+  const { theme, toggleTheme } = useTheme()
 
   return (
     <header className={styles.header}>
@@ -80,6 +82,16 @@ export function AppHeader({ navOpen, onOpenNav }: AppHeaderProps) {
         <br />
         Better Results.
       </p>
+
+      <button
+        type="button"
+        className={styles.themeToggle}
+        onClick={toggleTheme}
+        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      >
+        {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+      </button>
     </header>
   )
 }
