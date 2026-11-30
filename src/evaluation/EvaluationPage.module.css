@@ -31,8 +31,8 @@
 
 .sectionTitle {
   margin-bottom: var(--space-4);
-  font: 400 1.125rem/1.5rem var(--font-display);
-  letter-spacing: 1px;
+  font: 700 1.125rem/1.5rem var(--font-display);
+  letter-spacing: 0.5px;
   text-transform: uppercase;
   color: var(--color-accent);
 }

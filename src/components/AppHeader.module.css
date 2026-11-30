@@ -30,8 +30,8 @@
 }
 
 .title {
-  font: 400 2rem/1.1 var(--font-display);
-  letter-spacing: 2px;
+  font: 700 2rem/1.1 var(--font-display);
+  letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--color-heading);
   white-space: nowrap;

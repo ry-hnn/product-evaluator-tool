@@ -20,8 +20,8 @@
 }
 
 .heading {
-  font: 400 1rem/1.25rem var(--font-display);
-  letter-spacing: 1px;
+  font: 700 1rem/1.25rem var(--font-display);
+  letter-spacing: 0.5px;
   text-transform: uppercase;
   color: var(--color-accent);
 }
